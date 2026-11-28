@@ -179,8 +179,25 @@ VIEWPOINTS: tuple[tuple[str, str], ...] = (
         "rather than by this statement, (b) what that canonical value IS if "
         "you can state it, and (c) which UNSET axis or deliverable FIELD that "
         "value would PIN if it were taken as the ruler (e.g. a quantity's "
-        "unit, a frame size, a gene's sequence, a file's byte layout). The "
-        "statement's own naming is the authority: if the canonical value "
+        "unit, a frame size, a gene's sequence, a file's byte layout). "
+        "(d) THE SUB-REQUIREMENTS. One canonical value does NOT discharge a "
+        "named authority: its published rule usually constrains SEVERAL "
+        "independent aspects of the artifact you must build, and each aspect "
+        "is a separate requirement that the single value does not carry. "
+        "Enumerate the rules that authority states about THIS deliverable, "
+        "one per line, and for each name the FIELD, POSITION or BYTES of the "
+        "deliverable where that rule has to hold (e.g. 'each printed "
+        "sequence must carry >=1 base before the named recognition site -> "
+        "the leading bytes of every printed line'). A rule you cannot place "
+        "on a field or position is a rule you have not yet understood. "
+        "Do not collapse the authority into one number and then report that "
+        "nothing is left open: an optional-looking element the authority "
+        "asks for, or that no quoted rule forbids, is a requirement you must "
+        "carry, not an axis you may declare settled. "
+        "If you have not actually READ the authority's own wording, you may "
+        "NOT answer 'UNSET: none' for an axis it governs — label that "
+        "sub-requirement UNCONSULTED and say which read you skipped. "
+        "The statement's own naming is the authority: if the canonical value "
         "conflicts with a range or default you inferred yourself, the "
         "canonical value wins. Do NOT list objects the statement merely "
         "mentions in passing, and do NOT reason from memory alone -- if the "
@@ -273,12 +290,12 @@ A BLIND SPOT is BOTH:
   (B) OUTCOME-BEARING — the settlements produce DIFFERENT delivered bytes (a
       different value, field, boundary, order, unit, prefix, or shape).
 
-DO NOT report anything the text already pins or that any competent reader would
-get right without help: the signature, the named fields, whether a stated bound
-is inclusive, a spelled-out output format. Nor anything that is only a blind spot
-because someone was careless. Reporting these buries the real ones.
+DO NOT report anything the text already pins or any competent reader would get
+right without help (the signature, named fields, an explicit bound's
+inclusivity, a spelled-out format), nor a point that is only a blind spot
+because someone was careless: these bury the real ones.
 
-Look hardest for these kinds, because they are the ones that hide:
+Look hardest for these kinds, they are the ones that hide:
   1. A GRADING CONVENTION differing from the natural reading — a quantity measured
      over a span the grader extends automatically versus the span you meant to
      write; a comparison that normalizes one side first; a boundary the grader
@@ -298,24 +315,25 @@ Look hardest for these kinds, because they are the ones that hide:
      get their own lines.
   5. A TIE-BREAK, DEFAULT or ORDER the text leaves open where the bytes must
      still pick one.
+  6. A position a named standard GOVERNS that you never read: not reading it is
+     not evidence it requires nothing — list it as one to VERIFY.
 
 HARD RULES
 - Output ONE line per blind spot: the verbatim phrase it rests on (or "(text is
-  silent)"), then the SETTLEMENTS, then the deliverable FIELD the difference
-  lands in. For a presence point write carries it vs omits it — never restate it
+  silent)"), then the SETTLEMENTS, then the deliverable FIELD it lands in. For a presence point write carries it vs omits it — never restate it
   as which value to give the element — AND name its ANCHOR AND SIDE: the element
   plus the named feature it sits against and on which side of it. A presence
-  point without an anchor is not one line, because the same collected noun can
+  point without an anchor is not one line, because one collected noun can
   name two DIFFERENT required elements (an element the standard puts BETWEEN two
   named features, versus one it puts OUTSIDE a named feature) — settle those on
-  separate lines, never as one carries-it-or-not choice. Naming the anchor is
-  what keeps a satisfied instance of one from silently discharging the other.
-- At most 10 lines, and a kind-4 enumeration outranks that cap: one required
-  element per line even past it. For kinds 1-3 and 5 fewer is better. No padding.
+  separate lines, never as one carries-it-or-not choice. Naming the anchor
+  keeps a satisfied instance from silently discharging the other.
+- At most 10 lines; a kind-4 enumeration outranks that cap: one required element
+  per line even past it. For kinds 1-3 and 5-6 fewer is better. No padding.
 - If the statement has NO genuine blind spot of this kind, answer with exactly
   this and nothing else:
   {sentinel}
-- No advice, no summary of the task, no transcription of what the text pins.
+- No advice, no task summary, no transcription of what the text pins.
 
 TASK STATEMENT
 ---
