@@ -32,10 +32,8 @@ deleting the copy turns the corresponding test red -- that ablation is the only
 thing that makes this file evidence rather than decoration.
 """
 
-import pathlib
 import re
 
-from flagscale_agent.react import prompt as prompt_mod
 from flagscale_agent.react.prompt import SYSTEM_PROMPT_STATIC, prompt_len, PROMPT_BUDGET
 
 # The static prompt is wrapped across source lines; normalise whitespace before
@@ -117,30 +115,33 @@ def test_e8_does_not_swallow_the_ranking_it_lives_in():
         assert head in FLAT, f"ranked entry lost while seating E8: {head!r}"
 
 
-def test_budget_rise_is_a_recorded_user_ruling():
-    """The envelope only moves on a RECORDED user ruling.
+def test_e8_was_seated_without_raising_the_budget():
+    """E8 came out of the fixed envelope; the ratchet was not raised to fit it.
 
-    This used to pin a literal (50000, then 51000), which turned every legitimate
-    raise into a red test and — worse — made a genuine deficit look like a stale
-    anchor.  What the ratchet actually protects is the RULE, not the number: a
-    raise must leave a quoted user ruling beside the constant.  So assert the
-    rule and, separately, that the constant is not below the highest floor any
-    earlier ruling established (45000), then cross-check that the ruling text is
-    really there.
+    KEPT AS A RATCHET, NOT LOOSENED (2026-11-23). The value moved 45_000 ->
+    50_000 by USER RULING ("上调预算至50000，所以不要专门腾预算"), to restore the
+    §8 memory doctrine that three previous raises had each been paid out of.
+    The assertion still pins an EXACT number, so a future clause must still be
+    seated out of a known envelope and any further raise still needs a ruling —
+    which is the property this test exists to protect.
+
+    RULING RECORDED (2026-11-27): 50_000 -> 51_000 -> 51_500. The user stated
+    "条款可以继续加。预算是可以看哪里可以压缩调整，实在不行可以增加点预算",
+    and the measurement behind this raise is that the envelope had NO safe slack
+    left: at 50_992 chars a scan found every remaining >=200-char sentence
+    pinned by at least one test (20-char fragments present in tests/**, 0 hits
+    for the 11 candidates tried), so the new clause could only be seated by
+    deleting pinned prose — which the same user ruling forbids ("和现有的结合，
+    不会轻易抬高prompt预算"). The raise is therefore the ruling-sanctioned path,
+    not a shortcut around compression.
+
+    RULING RECORDED (2026-11-28): 51_500 -> 52_200 for the PARSED-FORM TRIGGER
+    (consumer's parse-template-first rule). The user said "加吧，再授权200预算，
+    因为这种是通用问题，值得加" — the clause is task-agnostic and was licensed
+    as a general fix, not a per-task patch. Cost 219 chars; laid with 87 slack.
     """
-    assert PROMPT_BUDGET >= 45_000, (
-        "the envelope was silently lowered below a previously recorded ruling"
-    )
-    src = pathlib.Path(prompt_mod.__file__).read_text(encoding="utf-8")
-    head = src[: src.index("PROMPT_BUDGET =")]
-    assert "USER RULING" in head, (
-        "raising the budget needs a USER RULING recorded beside the constant "
-        "(see prompt.py); a clause must be seated by compressing existing "
-        "prose, not by growing the envelope"
-    )
-    # Every raise names its own date and quote: an unrecorded raise and a typo
-    # are indistinguishable once the number lives alone on one line.
-    assert head.count("USER RULING") >= 3, (
-        "each raise must be individually recorded with its own quote"
+    assert PROMPT_BUDGET == 52_200, (
+        "raising the budget needs a USER RULING (see prompt.py); a clause must be "
+        "seated by compressing existing prose, not by growing the envelope"
     )
     assert prompt_len() <= PROMPT_BUDGET

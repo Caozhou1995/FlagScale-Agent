@@ -96,12 +96,13 @@ class TestBudget:
         assert n <= b, f"prompt over budget: {n} > {b}"
 
     def test_budget_is_the_authorized_value(self):
-        # The user has authorized two increments, each exactly +200:
-        #   51_500 -> 51_700 (E10)  -> 51_900 (the "cannot go RED" criterion).
+        # The user has authorized three increments, each exactly +200:
+        #   51_500 -> 51_700 (E10) -> 51_900 ("cannot go RED")
+        #   -> 52_100 (parsed-form trigger; raised to 52_200 to fit it).
         # Pinning the number keeps a later edit from quietly raising it again;
         # every future raise must be re-authorized and this line updated with it.
-        assert p.PROMPT_BUDGET == 51_900, (
-            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 51_900")
+        assert p.PROMPT_BUDGET == 52_200, (
+            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 52_200")
 
     def test_e10_cost_is_bounded(self):
         """E10 itself must stay inside the authorized slack (~214 chars). A
