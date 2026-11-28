@@ -108,3 +108,25 @@ class TestBudget:
 
     def test_not_over_budget(self):
         assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET
+
+    def test_slot_declared_is_not_slot_filled(self):
+        """Mirror of 'a slot absent from the template is absent downstream'.
+
+        Measured failure (jobdir 2026-11-28__20-09-56): one clone wrote
+        `[extra bases][GGTCTC][N spacer]...` (slot present) but its generator
+        emitted `GGTCTC + A + TGAG + ...` with no prefix -> reward=0. A slot
+        in the template is not evidence the value ships.
+        """
+        text = _static()
+        sentence = "Declaring a slot is not filling it: generate the value, not just the template."
+        assert text.count(sentence) == 1
+
+        idx = text.index(sentence)
+        window = text[max(0, idx - 400): idx + 400]
+        assert "structural formula declares which slots exist" in window
+        assert "Before the template is fixed" in window
+
+    def test_slot_clause_leaks_no_task_nouns(self):
+        text = _static()
+        for bad in ("primer", "BsaI", "GGTCTC", "dna-assembly"):
+            assert bad not in text
