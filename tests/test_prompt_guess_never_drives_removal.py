@@ -10,7 +10,10 @@ def test_guess_never_justifies_removal_clause_is_present():
 
 
 def test_only_a_stated_conflict_permits_removal():
-    assert "only a stated constraint that keeping it violates can" in FLAT
+    # Intent: only a STATED, quotable constraint may displace the authority.
+    # Tightened after a measured run where the agent vetoed the standard it had
+    # just quoted, citing its OWN earlier note as the "stated" constraint.
+    assert "a stated constraint you can quote can, your own note cannot" in FLAT
 
 
 def test_clause_is_adjacent_to_the_no_grader_guessing_rule():

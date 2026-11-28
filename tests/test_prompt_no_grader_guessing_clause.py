@@ -151,3 +151,21 @@ def test_clause_does_not_prescribe_reading_the_grader():
     for banned in ["read the grader", "inspect the grader", "open the tests",
                    "read the tests", "look at the verifier"]:
         assert banned not in body, f"clause recommends an unexecutable route: {banned!r}"
+
+
+def test_only_a_quotable_constraint_can_displace_the_authority():
+    """The exemption must require a STATED constraint you can quote.
+
+    Measured run (dna control arm, reward 0): the agent wrote the domain
+    standard out verbatim, then vetoed it on TWO grounds -- (a) a guess at how
+    the consumer parses the bytes, and (b) its OWN earlier note ("my forbidden
+    list said: do not add extra bases"). Ground (b) is the loophole this pins:
+    an agent-authored note is not a STATED constraint, so it can never be the
+    thing that displaces what the governing standard requires.
+    """
+    body = _clause()
+    assert "a STATED constraint you can quote can, your own note cannot" in body, (
+        "clause must close the self-authored-note loophole in the exemption"
+    )
+    # The extension must not weaken half (3): evidence still overturns.
+    assert "is overturned only by a task sentence, a measurement or observed bytes" in body
