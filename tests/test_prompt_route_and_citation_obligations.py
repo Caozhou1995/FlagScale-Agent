@@ -25,7 +25,18 @@ FLAT = re.sub(r"\s+", " ", PROMPT)
 def test_unfetched_authority_leaves_the_obligation_open():
     """A standard you could not reach stays owed; memory may not stand in."""
     assert "unfetched, the obligation stays open" in FLAT
-    assert "nothing remembered stands in for it" in FLAT
+    assert "nothing remembered substitutes" in FLAT
+
+
+def test_stays_open_binds_so_ship_the_superset():
+    """2026-11-28__23-16-55: oyqPZuP quoted "an unreachable named authority
+    stays open" (E2) and then read it as a LICENCE for the minimal form —
+    it shipped GGTCTC at index 0, no 5' flanking base, and hit
+    `assert i >= 1` in the verifier. "Open" must bind, not excuse.
+    """
+    assert "'stays open' binds: ship the superset" in FLAT
+    # the escape hatch it actually used must not be the only instruction
+    assert "satisfy the authority's derivation" in FLAT
 
 
 def test_authority_is_discharged_only_by_an_executed_read():
