@@ -70,8 +70,8 @@ def test_clause_exists_and_precedes_the_next_subsection():
 def test_definition_must_not_be_settled_before_optimising():
     """The failure mechanism: choosing the definition, then optimising under it."""
     body = _clause()
-    assert "do not settle the definition and then optimize under it" in body
-    assert "the best member of the wrong family" in body
+    assert "do not settle the definition and optimize under it" in body
+    assert "best member of the wrong family" in body
 
 
 def test_rejected_construction_must_be_a_computed_column():
@@ -94,14 +94,14 @@ def test_one_line_dismissal_is_named_as_the_drop_point():
     exact moment the column gets dropped, which is what the measured run did.
     """
     body = _clause()
-    assert "dismissed the rejected construction in one line" in body
-    assert "that line is where its column gets dropped" in body
+    assert "Dismissing the rejected construction in one line" in body
+    assert "is where its column gets dropped" in body
 
 
 def test_bet_only_when_no_row_clears_every_column():
     """The escape hatch is preserved: when the intersection is empty, bet."""
     body = _clause()
-    assert "Bet only when no row clears every column" in body
+    assert "bet only when no row clears every column" in body
 
 
 def test_clause_stays_task_agnostic():

@@ -27,7 +27,7 @@ def test_column_boundary_must_be_read_not_chosen():
     assert "a datum you READ and can cite" in s, (
         "the (b2) column-provenance clause is missing"
     )
-    assert "a construction you chose yourself fills no column" in s
+    assert "each column's boundary must be fixed by a datum you read" in s.lower()
 
 
 def test_clause_sits_inside_b2_not_floating():
@@ -46,7 +46,7 @@ def test_clause_sits_inside_b2_not_floating():
 def test_clause_states_the_failure_mode():
     """It must name WHY self-chosen columns are not enough, not just assert a rule."""
     s = _static()
-    assert "two self-chosen columns can both clear the bound while the contract's span does not" in s
+    assert "two self-chosen columns both clear the bound while the contract's span does not" in s
 
 
 def test_prompt_still_within_budget():
