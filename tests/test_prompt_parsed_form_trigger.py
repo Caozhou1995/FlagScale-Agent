@@ -106,7 +106,9 @@ class TestBudget:
     def test_budget_is_the_authorized_value(self):
         # 52_400 (2026-11-29): repairing prose 21ef5f8 severed, not a new
         # clause; see the raise chain in prompt.py.
-        assert prompt_mod.PROMPT_BUDGET == 52_400
+        # 52_600 (2026-11-29): USER-AUTHORIZED +200 for the unsettled-status
+        # cost-asymmetry clause ("(c)的话可以加，给提升200预算").
+        assert prompt_mod.PROMPT_BUDGET == 52_600
 
     def test_not_over_budget(self):
         assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET

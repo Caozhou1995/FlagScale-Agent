@@ -147,8 +147,16 @@ def test_e8_was_seated_without_raising_the_budget():
     them is not growth, so the envelope is charged and prompt.py records the
     chain. Shaving a live rule to pay for it is the 45_000 -> 50_000 mistake the
     paragraphs above say never to repeat.
+    RULING RECORDED (2026-11-29): 52_400 -> 52_600, USER-AUTHORIZED +200 for a
+    new clause: where a requirement's STATUS is still unsettled, decide it by
+    cost asymmetry rather than by a category label. Six dna trials closed that
+    state with "canonical"/"optional" (omit); the one passing trial closed it
+    with "to be safe, I'll add..." (include). The user licensed the growth
+    explicitly: "(c)的话可以加，给提升200预算". This is the documented exception
+    to "seat a clause by compressing prose" — it rests on a USER RULING, not on
+    shaving a live rule.
     """
-    assert PROMPT_BUDGET == 52_400, (
+    assert PROMPT_BUDGET == 52_600, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )

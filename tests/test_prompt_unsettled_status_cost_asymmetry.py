@@ -1,0 +1,73 @@
+"""The UNSETTLED-STATUS rule: an element whose status is not yet decided is
+resolved by cost asymmetry, not by a category label.
+
+Why this exists (evidence, not taste): in the dna-assembly series, six
+consecutive trials closed the 5'-flank requirement by label — "the canonical
+Golden Gate primer format ... exactly starting with GGTCTC. Adding extra bases
+is *optional* ... but not required" — and omitted it (reward=0, judge asserts
+`i >= 1`). The one passing trial (trial foUfpXx) closed the same point the other
+way: "To be safe, I'll add a spacer of several nt (e.g. 'ACGT' or 'gctc') 5' of
+GGTCTC. The standard is 4-6 nt. Adding extra 5' bases is generally fine (they
+get cut off)."
+
+E9 already prices the two errors ("ignored bytes cost nothing, missing ones cost
+the run") but only AFTER an element has been called required. The gap was the
+unsettled state itself, which a label could silently settle the wrong way. The
+clause makes that state decidable.
+
+RULING RECORDED (2026-11-29): budget 52_400 -> 52_600, USER-AUTHORIZED +200
+("(c)的话可以加，给提升200预算"), not paid for by shaving a live rule.
+"""
+
+from __future__ import annotations
+
+import re
+
+from flagscale_agent.react import prompt as p
+
+
+def _static() -> str:
+    return p.SYSTEM_PROMPT_STATIC
+
+
+def test_unsettled_status_is_decided_by_cost_asymmetry():
+    """The rule must be present and must name BOTH the mechanism and the tie."""
+    body = _static()
+    assert "STATUS is still unsettled" in body, (
+        "the unsettled-status sentence is gone; without it a label can settle an "
+        "undecided element the wrong way"
+    )
+    assert "decide it by cost asymmetry, not by a label" in body, (
+        "the sentence must name cost asymmetry AND exclude the label as a "
+        "resolver; naming only one half leaves the label route open"
+    )
+
+
+def test_cost_asymmetry_names_both_sides():
+    """A tie-break is only usable if both costs are stated concretely."""
+    body = _static()
+    assert "ignored bytes cost nothing" in body, (
+        "the 'shipping is cheap' side is missing -- then 'include' looks risky"
+    )
+    assert "dropping risks the whole run" in body, (
+        "the 'dropping is expensive' side is missing -- then omitting looks free"
+    )
+
+
+def test_the_label_route_stays_closed():
+    """Regression guard on the historical failure shape: the label must not be
+    promotable to a conclusion anywhere in the prompt."""
+    body = _static()
+    assert 'are labels, not quotes' in body, (
+        "the STICKY sentence must keep calling optional/recommended/typical/"
+        "canonical *labels* rather than findings"
+    )
+    # The rule must not itself reintroduce a label-based escape hatch.
+    banned = re.compile(r"canonical[^.]{0,40}\btherefore\b", re.IGNORECASE)
+    assert not banned.search(body), (
+        "a 'canonical therefore ...' construction re-opens the label route"
+    )
+
+
+def test_budget_holds_with_the_new_clause():
+    assert p.prompt_len() <= p.PROMPT_BUDGET < 60_000

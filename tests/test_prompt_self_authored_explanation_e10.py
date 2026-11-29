@@ -102,10 +102,12 @@ class TestBudget:
         #   52_200 -> 52_400 (2026-11-29) is a REPAIR of 191 chars that
         #   commit 21ef5f8 deleted by accident, not a new clause; see the
         #   raise chain in prompt.py.
+        #   52_400 -> 52_600 (2026-11-29) is USER-AUTHORIZED +200 for the
+        #   unsettled-status cost-asymmetry clause ("(c)的话可以加，给提升200预算").
         # Pinning the number keeps a later edit from quietly raising it again;
         # every future raise must be re-authorized and this line updated with it.
-        assert p.PROMPT_BUDGET == 52_400, (
-            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 52_400")
+        assert p.PROMPT_BUDGET == 52_600, (
+            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 52_600")
 
     def test_e10_cost_is_bounded(self):
         """E10 itself must stay inside the authorized slack (~214 chars). A
