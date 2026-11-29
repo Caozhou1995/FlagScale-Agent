@@ -49,7 +49,7 @@ def test_clause_requires_the_writeback_line(clause):
 
 def test_clause_silence_is_surfaced_not_filled(clause):
     # silent gaps are stated honestly, never filled with a silent assumption
-    assert "that licence covers only a bound YOU chose" in clause
+    assert "the only licence to proceed is a bound YOU chose, recorded in one line" in clause
     assert "written down as a labelled gap rather than passed over in silence" in clause
 
 
@@ -100,7 +100,9 @@ def test_check_set_shape_covers_relational_constraints():
     axes AND the axes the consumer varies along (format, boundary, unit,
     scale, order, defaults), not one unexamined axis."""
     start = SYSTEM_PROMPT_STATIC.index("One example is not a held-out test set")
-    end = SYSTEM_PROMPT_STATIC.index("ACCUMULATION IS A MEMORY CLAIM.")
+    # ACCUMULATION moved to §8 (it is a memory claim, not a measurement
+    # rule); bound this clause at the next section instead.
+    end = SYSTEM_PROMPT_STATIC.index("════ 4. THE LOOP ON A FIELD")
     s = " ".join(SYSTEM_PROMPT_STATIC[start:end].split())
     assert "Scale is one axis only" in s
     assert "sweep the boundary types" in s

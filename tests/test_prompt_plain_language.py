@@ -34,8 +34,11 @@ def _response_format_section() -> str:
     the close they qualify, not anywhere in a 200-line prompt."""
     text = SYSTEM_PROMPT_STATIC
     start = text.index("10.5 THE LOOP ON A RESPONSE")
-    end = text.index("WHEN A TIME LIMIT AND A GOAL")
-    return text[start:end]
+    # 10.5 is the LAST block of the prompt: bound it at the end of the static
+    # text. It used to end at a clock rule that has since moved to §7 (where a
+    # time limit belongs), so anchoring on that sentence would silently slice
+    # an empty string and make every assertion below vacuous.
+    return text[start:]
 
 
 def test_three_section_structure_still_present():

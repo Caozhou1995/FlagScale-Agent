@@ -23,9 +23,12 @@ FLAT = re.sub(r"\s+", " ", SRC.read_text(encoding="utf-8")).lower()
 
 def test_g3_a_measured_out_of_bound_number_is_a_verdict():
     """The clause must exist and name the shape: measured value outside the bound."""
-    assert "a number you measured outside a stated bound is a verdict" in FLAT
-    # it is a verdict, not a data point to be explained away
-    assert "not a data point" in FLAT
+    assert "A READING ON THE WRONG SIDE OF A BAR IS A VERDICT" in FLAT.upper()
+    # it is a verdict, not a data point to be explained away, and the escape
+    # hatches must be named explicitly rather than merely implied
+    for excuse in ('"fast enough"', '"within my own tolerance"',
+                   '"explained by something i did not check"'):
+        assert excuse in FLAT, excuse
 
 
 def test_g3_rejects_the_re_verdict_phrasings():
@@ -57,8 +60,8 @@ def test_g3_forbids_a_self_chosen_baseline_as_the_comparison():
     assert "a difference must name the baseline it was measured against" in FLAT
     assert "one re-measured after a regression was seen proves nothing" in FLAT
     assert "not the initial baseline" in FLAT
-    assert "either fix it or record in one line that it is out of bounds" in FLAT
-    assert "that licence covers only a bound you chose" in FLAT
+    assert "the only licence to proceed is a bound you chose, recorded in one line" in FLAT
+    assert "the only licence to proceed is a bound you chose, recorded in one line" in FLAT
 
 
 def test_g3_does_not_grow_a_new_top_level_gate_step():

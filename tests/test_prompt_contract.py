@@ -399,7 +399,7 @@ def test_c24_task_fixed_bound_is_gate_not_tradeoff(text: str) -> None:
     literal the TASK fixes is a gate.
     """
     low = text.lower()
-    assert "that licence covers only a bound you chose" in low
+    assert "the only licence to proceed is a bound you chose, recorded in one line" in low
     assert "is a gate, not a trade-off" in low
     assert "shipping past it scores zero" in low
     assert "saying the requirement cannot be met" in low

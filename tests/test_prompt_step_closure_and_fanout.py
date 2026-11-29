@@ -68,15 +68,17 @@ def test_step_closure_handles_the_far_away_gate_case():
 
 def test_fan_out_requires_a_dag_not_just_parallelism_in_words():
     p = _p()
-    assert "WHEN TO FAN OUT" in p
+    # The fan-out rule now lives in §7 (under a clock), not §8 (memory): the
+    # justification is total wall-clock, so that is where a reader looks.
+    assert "PARALLEL WORK, when the required set cannot be finished serially" in p
     # the user's ruling, verbatim in spirit: the plan must already be a DAG
-    assert "it only pays when the plan is already a DAG" in p
+    assert "the plan is already a DAG" in p
     assert "do not CONSUME each other's output" in p
 
 
 def test_fan_out_states_all_three_conditions():
     p = _p()
-    assert "Fan out when ALL THREE hold" in p
+    assert "Fan out only when ALL THREE hold" in p
     assert "OWN output path" in p
     assert "exceeds the overhead of dispatching it" in p
 
@@ -84,7 +86,7 @@ def test_fan_out_states_all_three_conditions():
 def test_serial_is_stated_as_correct_for_a_chain():
     """A clause that only says 'fan out' is as wrong as the original silence."""
     p = _p()
-    assert "Stay serial when ANY of these holds" in p
+    assert "Stay serial when ANY holds" in p
     assert "one continuous reasoning chain" in p
     # serial must be framed as the right shape, not as timidity
     assert "Serial is not the timid default" in p
@@ -93,12 +95,12 @@ def test_serial_is_stated_as_correct_for_a_chain():
 def test_fan_out_keeps_acceptance_with_the_parent():
     p = _p()
     assert "poll_tasks(action='check') runs the acceptance YOURSELF" in p
-    assert "never let a worker's self-report stand as evidence" in p
+    assert "a worker's \"done\" and a reviewer's findings are claims" in p
 
 
 def test_fan_out_justifies_itself_by_total_wall_clock():
     p = _p()
-    assert "it is TOTAL WALL-CLOCK" in p
+    assert "The justification is TOTAL WALL-CLOCK" in p
     # and must reject the activity-as-thoroughness reading
     assert 'never "more agents looks thorough"' in p
 
