@@ -104,7 +104,9 @@ class TestNoTaskLeak:
 
 class TestBudget:
     def test_budget_is_the_authorized_value(self):
-        assert prompt_mod.PROMPT_BUDGET == 52_200
+        # 52_400 (2026-11-29): repairing prose 21ef5f8 severed, not a new
+        # clause; see the raise chain in prompt.py.
+        assert prompt_mod.PROMPT_BUDGET == 52_400
 
     def test_not_over_budget(self):
         assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET

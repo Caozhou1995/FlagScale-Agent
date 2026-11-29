@@ -99,10 +99,13 @@ class TestBudget:
         # The user has authorized three increments, each exactly +200:
         #   51_500 -> 51_700 (E10) -> 51_900 ("cannot go RED")
         #   -> 52_100 (parsed-form trigger; raised to 52_200 to fit it).
+        #   52_200 -> 52_400 (2026-11-29) is a REPAIR of 191 chars that
+        #   commit 21ef5f8 deleted by accident, not a new clause; see the
+        #   raise chain in prompt.py.
         # Pinning the number keeps a later edit from quietly raising it again;
         # every future raise must be re-authorized and this line updated with it.
-        assert p.PROMPT_BUDGET == 52_200, (
-            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 52_200")
+        assert p.PROMPT_BUDGET == 52_400, (
+            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 52_400")
 
     def test_e10_cost_is_bounded(self):
         """E10 itself must stay inside the authorized slack (~214 chars). A

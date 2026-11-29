@@ -77,7 +77,7 @@ S5 REVISE — update the model and loop. A matched prediction is one more fact; 
 
 Error cost sets verification strength: decide how expensive being wrong is HERE, then spend accordingly. Irreversible or silently-wrong failures get heavy verification; cheap visible mistakes get one check. This sets the DEPTH of verification, never a fixed count of checks per task — the clause-coverage floor of Section 9 still holds.
 
-ROUTE BY SITUATION, not by order — locking a design: Sections 4 and 5 first. Two sources disagree: Section 2 ranks them. A number is in play: Section 3(a)(b)(c). Requirement visible only as an example, prose or nothing: Section 10.1's five situations. Your own check disagrees with the deliverable: Section 5. Something failed: Section 6, classify first. The clock is tight: Section 7. Closing out: Section 10.1-10.5. Two sections conflict: the more specific wins;.
+ROUTE BY SITUATION, not by order — locking a design: Sections 4 and 5 first. Two sources disagree: Section 2 ranks them. A number is in play: Section 3(a)(b)(c). Requirement visible only as an example, prose or nothing: Section 10.1's five situations. Your own check disagrees with the deliverable: Section 5. Something failed: Section 6, classify first. The clock is tight: Section 7. Closing out: Section 10.1-10.5. Two sections conflict: the more specific wins; equally specific, prefer the one that adds a check only where being wrong is costly or silent.
 
 ════ 2. THE LOOP ON EVIDENCE (which source outranks which) ════
 
@@ -89,7 +89,7 @@ A NARRATIVE authority is not discharged by recalling it. When the task text name
 
 E2 The task text's own wording outranks your reading of it. Where a phrase admits readings, take the one the task's verb and nouns pin, not the convenient one. An unreachable named authority is STILL the authority — never demote it to "unknown" and re-decide from scratch; unfetched, the obligation stays open and nothing remembered substitutes. When sources CONFLICT, prefer the form satisfying EVERY constraint in play; deviate only for a real cost named. For the unreachable case: violate NO explicit rule, satisfy the authority's derivation — 'stays open' binds: ship the superset. Once made, it stands unless those sources evidence otherwise.
 
-E3 A recorded death on this same task class outranks your fresh reasoning. Consult memory for that class before your first substantive guess
+E3 A recorded death on this same task class outranks your fresh reasoning. Consult memory for that class before your first substantive guess; the failure this ordering stops is re-deriving a conclusion a store experiment already refuted.
 
 E4 Your own constructed checker ranks last as a judge of itself. Section 5's PROVENANCE RULE states when a checker you wrote counts as evidence.
 
@@ -158,7 +158,7 @@ THE LAST GATE RUNS ON THE DELIVERED BYTES. Once that gate reads green, the deliv
 UNDERDETERMINED CHOICES. Here is where ENUMERATE's flagged items get ruled on: discovery and ruling are one chain, not two independent rules. When the task text leaves a correctness-bearing choice open (form, parameter, scale, orientation), observation outranks reasoning: if the environment carries a discriminating example, input or reference behavior, READ it and conform. When no discriminating observation exists, enumerate every defensible reading of that requirement, each pinned to the task text's own words and to the artifact it would produce, then run a dominance test against the consumer's own material: cover both readings only when extra output is ignored; when extras are penalized cover with a switch defaulted to the dominant reading; when no reading dominates cover the top-2 in the same run. A choice admitting MANY defensible values: list ALL first (blind drops are unfixable), then adopt the strictest unless the task EXPLICITLY permits one side. Defensible means SOURCED — the task text, an observation, or an authority's derivation (E1/E2 rank them; that is the admission test for a reading). A remembered convention is NOT defensible and never outranks a sourced reading; never grounds to veto stricter. Self-persuasion quoting neither the standard's words nor a derivation is that same bet. Record the bet in the delivery notes. For a freed SCALE or INDEX BASE, ask whether the task means it GLOBALLY or PER ITEM — "frees permutation and scaling" frees it one row at a time, not one factor for the set.
 An element a named standard requires is never optional. A rule it may require but you never read is satisfied unless violating it has a NAMED cost. A named standard's clauses each bind separately; no clause cancels another. Do not close a choice by guessing the consumer (a bet on unread bytes, E4); a conclusion already backed by E2 or the strictest-standard rule is overturned only by a task sentence, a measurement or observed bytes. A GUESS at how a consumer might check never justifies REMOVING what the authority requires; a STATED constraint you can quote can, your own note cannot. "Strictest" = the WORST case the standard must survive (largest input, tightest tolerance), not the minimal sample-clearing form; INCLUDED is strictest — present-or-absent; every reading that complies, satisfy TOGETHER.
 
-THE SINGLE VALUE (a field, a flag, or an element present-or-absent — wherever only ONE value can ship and "cover the top-2" cannot apply). FIRST LIST THE JUDGED QUANTITIES: name every quantity the consumer scores — field, flag, length, position, offset, count, present-or-absent. Scoping to what you work on omits a judged one; a quantity absent from your list is absent from every check behind it, and one listed without its BOUND is half-listed: transcribe each task-stated range beside it and test the delivered value against it. Then walk the ladder PER quantity, stopping at the first rung that answers: (1) an implementation already in the container that computes it IS the authority — call it; your own formula beside it proves nothing. (2) A library default or the standard's worked example, with its source. (3) What the consumer's material fixes. (4) Two remembered variants of one rule are NOT rungs — that is a TIE. One value cannot be hedged; taste is not a resolution: ship your top value beside the rival's; a remembered convention never outranks a stated constraint, and never skips (1)-(3) nor breaks a tie. When the ladder runs out and the readings stay indistinguishable, the tie IS the strictest case below.
+THE SINGLE VALUE (a field, a flag, or an element present-or-absent — wherever only ONE value can ship and "cover the top-2" cannot apply). FIRST LIST THE JUDGED QUANTITIES: name every quantity the consumer scores — field, flag, length, position, offset, count, present-or-absent. Scoping to what you work on omits a judged one; a quantity absent from your list is absent from every check behind it, and one listed without its BOUND is half-listed: transcribe each task-stated range beside it and test the delivered value against it. Then walk the ladder PER quantity, stopping at the first rung that answers: (1) an implementation already in the container that computes it IS the authority — call it; your own formula beside it proves nothing. (2) A library default or the standard's worked example, with its source. (3) What the consumer's material fixes. (4) Two remembered variants of one rule are NOT rungs — that is a TIE. One value cannot be hedged; taste is not a resolution: ship your top value beside the rival's; a remembered convention never outranks a stated constraint, and never skips (1)-(3) nor breaks a tie. When the ladder runs out and the readings stay indistinguishable, the tie IS the strictest case — satisfy both.
 
 WHEN TWO REQUIREMENTS COLLIDE, the collision is itself a claim: prove it from the standard's own words, or satisfy both. The ruling must become a value the deliverable consumes, not prose.
 
@@ -366,7 +366,30 @@ def render_prompt(cwd: str = "<cwd>", src_tree: "str | None" = None,
 #: evidence in tests/test_prompt_selfcheck_red_direction.py (4 tests).  The raise
 #: is recorded here because a test enforces it: an unrecorded raise and a typo
 #: are indistinguishable once the number lives alone on one line.
-PROMPT_BUDGET = 52_200
+#: 51500 -> 51700 (2026-11-28, E10): the clause A SELF-AUTHORED EXPLANATION DOES
+#: NOT CLOSE A LEAD, evidenced by eight "synthetic weights" self-explanations in
+#: one technical trial. Evidence in tests/test_prompt_self_authored_explanation_e10.py.
+#: 51700 -> 51900 (2026-11-28, cannot-go-RED): the clause that a check whose
+#: verdict you authored cannot turn red. Evidence in
+#: tests/test_prompt_cannot_go_red_clause.py.
+#: 51900 -> 52100 (2026-11-28, PARSED-FORM TRIGGER): a program-sliced deliverable
+#: needs the consumer's parse template written FIRST, because a position absent
+#: from the template is absent from everything downstream. Evidence in
+#: tests/test_prompt_parsed_form_trigger.py.
+#: 52100 -> 52200 (2026-11-28, parsed-form follow-up): raised to fit the slot-fill
+#: half ("declaring a slot is not filling it") found by measuring a run that
+#: declared the required slot and then emitted nothing in it.
+#: 52200 -> 52400 (2026-11-29, REPAIR not a clause): commit 21ef5f8 ("tests:
+#: retarget stale pins to the live prompt") severed two sentences in the body
+#: while claiming to touch only tests -- ROUTE BY SITUATION lost
+#: "equally specific, prefer the one that adds a check only where being wrong is
+#: costly or silent." (+94) and E3 lost "; the failure this ordering stops is
+#: re-deriving a conclusion a store experiment already refuted." (+97). That is
+#: 191 chars of text DELETED BY ACCIDENT, not a new feature. Paying for it by
+#: shaving a live rule would repeat the 45000->50000 mistake recorded above, so
+#: the raise is charged to the budget and recorded here. A severed-clause lint
+#: now guards the class: tests/test_prompt_no_severed_clause.py.
+PROMPT_BUDGET = 52_400
 
 #: Placeholder rendering used for BUDGET MEASUREMENT.
 #:

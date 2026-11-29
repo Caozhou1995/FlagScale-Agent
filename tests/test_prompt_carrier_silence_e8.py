@@ -139,8 +139,16 @@ def test_e8_was_seated_without_raising_the_budget():
     (consumer's parse-template-first rule). The user said "加吧，再授权200预算，
     因为这种是通用问题，值得加" — the clause is task-agnostic and was licensed
     as a general fix, not a per-task patch. Cost 219 chars; laid with 87 slack.
+
+    RULING RECORDED (2026-11-29): 52_200 -> 52_400, a REPAIR not a clause.
+    Commit 21ef5f8 ("tests: retarget stale pins to the live prompt") deleted 191
+    chars of live prose while claiming to touch only tests: ROUTE BY SITUATION
+    lost its "equally specific..." tail and E3 lost its closing reason. Restoring
+    them is not growth, so the envelope is charged and prompt.py records the
+    chain. Shaving a live rule to pay for it is the 45_000 -> 50_000 mistake the
+    paragraphs above say never to repeat.
     """
-    assert PROMPT_BUDGET == 52_200, (
+    assert PROMPT_BUDGET == 52_400, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )
