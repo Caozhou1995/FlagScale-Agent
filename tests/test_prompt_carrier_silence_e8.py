@@ -153,3 +153,26 @@ def test_e8_was_seated_without_raising_the_budget():
         "seated by compressing existing prose, not by growing the envelope"
     )
     assert prompt_len() <= PROMPT_BUDGET
+
+
+def test_e8_fixes_the_enumeration_source_of_the_sub_requirement_list():
+    """UNCONSULTED carries a LIST, and the list has a source.
+
+    Measured 2026-11-29 (trial 4ieAUmA): the agent adopted E8's "strictest
+    reading you can name", listed the NEB sub-requirements (a) cut geometry and
+    (b) overhang rules -- and rebuilt that list from the NOUNS THE TASK USED
+    ("enzyme cut-sites"), so the one dimension it had itself mentioned minutes
+    earlier never entered the list. The list, not the diligence, was the gap.
+    So the copy must name the enumeration source (the document's own items) and
+    demand the omission question; diligence-only wording must redden here.
+    """
+    e8 = _e8()
+    assert "from ITS OWN items" in e8, (
+        "E8 must fix the ENUMERATION SOURCE of the sub-requirement list -- "
+        "otherwise the list is rebuilt from the task's nouns and silently narrows"
+    )
+    assert "never from the nouns the task used" in e8
+    assert "name the dimension the list omits" in e8, (
+        "the omission question is what catches a dimension the authority settled "
+        "but the task text never named"
+    )
