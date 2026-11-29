@@ -2836,7 +2836,19 @@ class WorkerAgent:
     #: pass asks ONLY where the statement leaves an outcome-bearing point
     #: undetermined; the union over passes is kept, so raising this later only
     #: adds coverage, it does not change the mechanism.
-    _BLINDSPOT_ROUNDS = 1
+    #:
+    #: RAISED BACK TO 5 (2026-11-29), user-approved: the single-pass setting was
+    #: a mechanism-verification unit and the verification is long done. Measured
+    #: on trial 4ieAUmA: the region DID arrive (rounds=1 contributed=1 lines=6)
+    #: but none of those six lines named the dimension the task's named standard
+    #: leaves unpinned -- one sample of "what is undetermined" is one sample, and
+    #: its blind spots are exactly the ones a second reading would have added. So
+    #: the recall floor this comment already states (RECALL, not wall-clock) was
+    #: being violated by the setting itself. Cost is unchanged where it matters:
+    #: `read_blindspots()` fans every round out on one ThreadPoolExecutor under a
+    #: SINGLE shared 90 s deadline, so five passes cost one pass of wall-clock and
+    #: a slow straggler is counted timed_out instead of extending the tail.
+    _BLINDSPOT_ROUNDS = 5
 
     def _auto_read_blindspots(self, query: str, background: bool = False) -> str:
         """Compute the blind-spot region for the system prompt, or "".
