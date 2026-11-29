@@ -62,6 +62,10 @@ REQUIRED = [
      "S5 must keep clause independence"),
     (r"A CARRIER'S SILENCE IS NOT A NEGATIVE FINDING",
      "E8 must keep forbidding negative findings from silence"),
+    (r"never your own reclassification of the authority's own word",
+     "S5 must forbid re-defining what the standard 'really requires' to narrow it"),
+    (r'"recommend", "should", "for efficiency"',
+     "S5 must name the soft-modality words that still carry a requirement"),
 ]
 
 OBLIGATION = re.compile(r"\b(must|never|always|do not|only|SHIPS|forbid\w*|required)\b", re.I)
