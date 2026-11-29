@@ -56,6 +56,13 @@ def test_clause_states_own_guess_forbids_nothing():
         "the remedy (label, do not forbid) is what changes behaviour; without it "
         "the sentence only says 'be subordinate' with no action"
     )
+    # The LABEL must not become an exit from shipping. dna-assembly 2026-11-29
+    # (3 runs) each LABELLED the unread requirement as a "bet / NOT VERIFIED"
+    # and shipped WITHOUT the element; E9 said SHIPS four sentences earlier.
+    assert "Labelling is never the alternative to shipping it" in body, (
+        "LABEL licence re-opened the omission exit: 'your guess forbids nothing — "
+        "it asks for a LABEL' alone lets the agent label and omit"
+    )
 
 
 def test_clause_names_the_authority_order_not_a_virtue():
