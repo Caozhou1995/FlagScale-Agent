@@ -54,9 +54,10 @@ def test_e9_names_the_failure_shape_not_a_virtue():
         "coin flip wearing evidence",   # what that move IS
         "no quoted rule forbids",       # the licence to ship the element
         "SHIPS",                        # the action
-        "costs the run",                # the cost that settles the ranking
-        "minimal form is a bet",        # the named default that must not be taken silently
-        "ship the superset",            # the resolution
+        "cost the run",                 # the cost that settles the ranking
+        "ORDER IS NOT NEGOTIABLE",      # the exchange rate: requirement beats guessed shape
+        "outranks any shape you merely imagine",  # what the order says
+        "not a judgement call",         # not a hedged preference
     ):
         assert face in FLAT, f"E9 lost its executable face: {face!r}"
 

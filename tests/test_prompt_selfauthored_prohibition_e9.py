@@ -65,14 +65,14 @@ def test_clause_names_the_authority_order_not_a_virtue():
 
 
 def test_clause_sits_inside_e9_after_the_superset_rule():
-    """ORDER matters: it must follow 'ship the superset', not precede it.
+    """ORDER matters: it must follow the superset rule, not precede it.
 
     Read forwards: the section first says an unread standard's missing element
     SHIPS, then says a self-authored ban cannot veto it. Reversed, the ban
     would be read first and colour the whole paragraph.
     """
     body = _e9_body()
-    i_superset = body.find("or ship the superset")
+    i_superset = body.find("SHIPS")
     i_clause = body.find("A self-authored prohibition is subordinate")
     assert i_superset != -1, "E9 lost its superset rule"
     assert i_clause != -1, "clause missing"
