@@ -83,7 +83,12 @@ def test_underdetermined_is_the_resolution_step_for_enumerate():
     # They are one chain, not two independent rules. The qualifier stays OFF
     # the title so it cannot be read as covering only scale/index-base.
     f = _flat().lower()
-    assert "the resolution step for items enumerate flagged" in f or "here is where enumerate's flagged items get ruled on" in f
+    # ENUMERATE is named in the TRAP INVENTORY ("ENUMERATE before the design
+    # locks"); UNDERDETERMINED rules on what it found. The possessive reference
+    # to a standalone ENUMERATE step was dropped 2026-11-29: there is no such
+    # step anywhere in the prompt, so it read as a dangling label.
+    assert ("the resolution step for items enumerate flagged" in f
+            or "where the trap inventory's enumerated items get ruled on" in f)
     # The block itself must still name every choice axis it rules on.
     clause = f[f.index("underdetermined choices"):]
     clause = clause[: clause.index("defensible means")] if "defensible means" in clause else clause[:2500]

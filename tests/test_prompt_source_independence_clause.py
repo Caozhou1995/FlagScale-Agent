@@ -23,6 +23,8 @@ shared-source mechanism, dropping any mechanical move, making a check
 unfalsifiable, or detaching verification depth from error cost.
 """
 
+import re
+
 import pytest
 
 from flagscale_agent.react.prompt import SYSTEM_PROMPT_STATIC
@@ -81,7 +83,17 @@ def test_symmetry_names_the_asymmetry_itself_as_the_flag(clause):
 def test_timing_binds_to_contradiction_or_closeout(clause):
     # when the check must run: at premise formation, or latest at close-out
     assert "before the first tool call" in clause
-    assert "declare it at that moment" in clause
+    # The timing rule survives in ONE statement, not two. "declare it at that
+    # moment" was the §9 twin of "a verification postponed to the close-out is
+    # one you describe from memory rather than output" (§9 dedup, 2026-11-29);
+    # the surviving wording is the single close-the-step-at-its-gate rule.
+    assert "A verification postponed to the close-out is one you describe from memory" in clause
+    # The dedup leaves exactly ONE statement of "defer it and you lose it".
+    # Match the STEM ("verification ... postpone") so the removed twin's
+    # "a verification you postpone to the close-out" is caught too -- an
+    # assertion on the filled-in word "postponed" alone could not go red.
+    stem = re.findall(r"verification\b[^.\n]{0,60}?postpone", clause)
+    assert len(stem) == 1, f"the defer-it-and-lose-it rule is stated {len(stem)}x: {stem}"
     assert "close-out" in clause
 
 

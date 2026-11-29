@@ -955,11 +955,13 @@ class TestPromptIntegrity:
         without an active plan."""
         from flagscale_agent.react.prompt import SYSTEM_PROMPT_STATIC
         # Concept assert (not a wording freeze): the RATIONALE is what must
-        # survive — guards are wired to the plan lifecycle, so skipping the
-        # plan disables them. Measured HEAD=0 for "plan-wired guards", i.e. this
-        # was already stale before any edit; the invariant below is the one the
-        # prompt actually states.
-        assert "cannot fire without an active plan" in SYSTEM_PROMPT_STATIC
+        # survive — skipping the plan is not free. The earlier wording ("guards
+        # cannot fire without an active plan") was FALSIFIED on 2026-11-29:
+        # grepping every registered guard, only PlanGuard and PlanUpdateGuard
+        # read task_plan.get_active(); the other 28 fire with or without one.
+        # The prompt now names the two consequences that actually hold.
+        assert "the first file write with no plan is blocked" in SYSTEM_PROMPT_STATIC
+        assert "the stall detector has no step to measure progress against" in SYSTEM_PROMPT_STATIC
 
     def test_method_switch_cannot_retarget_easier_goal(self):
         """Method-switch must not be usable to disguise lowering the bar /
