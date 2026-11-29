@@ -410,6 +410,27 @@ class TestKnowledgeSkillGuardInfoGainInject:
             assert "OFFLINE SOURCE" in msg
             assert "NOT VERIFIED does NOT satisfy this" in msg
 
+    def test_substitute_must_enumerate_covered_subrequirements(self):
+        """A substitute source covers only the SUB-REQUIREMENTS it actually
+        states. Measured on the DNA/BsaI task (2026-07, 6 clean trials): every
+        run reached NEB's "add a base 5' of the recognition site" fact, found
+        neb.com unreachable, switched to a mirror that did NOT carry that
+        dimension, and treated the switch as closing the gap — then shipped
+        primers with the site at index 0 and failed `assert i >= 1`. The old
+        text licensed exactly that ("A different source that answers the gap
+        fully substitutes"), so silence in the mirror read as permission."""
+        guard = KnowledgeSkillGuard()
+        verdict = guard.check_post(
+            _make_ctx(tool_name="web_fetch",
+                      tool_result="[WEB_FETCH_HTTP_403] forbidden"))
+        msg = verdict.message
+        assert "SUB-REQUIREMENTS" in msg
+        assert "mark each ONE as covered" in msg
+        assert "still open" in msg
+        assert "not a finding" in msg
+        # The superseded licence must be gone from the bytes.
+        assert "fully substitutes" not in msg
+
     def test_degraded_but_acquired_fetches_stay_on_success_branch(self):
         """SIZE_EXCEEDED / LOW_CONTENT / UNSUPPORTED mean the body WAS
         retrieved — routing them to 'switch source' would push the agent to

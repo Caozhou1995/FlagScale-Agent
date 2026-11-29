@@ -381,7 +381,7 @@ def test_c23_negative_completeness_names_the_unswept(text: str) -> None:
     """
     low = text.lower()
     assert "proves nothing about the cases you did not" in low
-    assert "threat families you enumerated" in low
+    assert "threat family you enumerated" in low
     assert "rather than reporting a clean pass" in low
 
 
