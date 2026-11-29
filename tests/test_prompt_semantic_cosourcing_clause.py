@@ -55,8 +55,8 @@ def test_clause_silence_is_surfaced_not_filled(clause):
 
 def test_clause_invisible_judge_posture(clause):
     # an unseen gate is anticipated by sweeping its axes, not queried
-    assert "an unseen gate's own axes" in clause
-    assert "a gate built on one unexamined axis verifies only that axis" in clause
+    assert "the CONTRACT's own axes" in clause
+    assert "a check built on one unexamined axis verifies only that axis" in clause
 
 
 def test_conservation_invariant_pin_in_2_4():

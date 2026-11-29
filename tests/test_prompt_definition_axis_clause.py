@@ -52,7 +52,7 @@ def test_span_not_formula_ambiguity_is_pinned():
 def test_consumer_fixes_the_span_so_sweep_it():
     """The consumer's input construction is an axis: name how it fixes the
     span, and sweep that parameter like any other."""
-    assert "name how the consumer fixes its span and sweep that parameter" in FLAT
+    assert "name the span the CONTRACT fixes (a stated definition, the tool's own rule, a reference in hand) and sweep that parameter" in FLAT
 
 
 def test_reading_set_built_from_self_picked_offsets_is_incomplete():

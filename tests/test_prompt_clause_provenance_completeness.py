@@ -42,8 +42,8 @@ def test_provenance_is_mandatory_per_item():
 def test_the_three_admissible_sources_are_named():
     """Task sentence / executed authority read / consumer tool run."""
     assert "the task sentence it reads" in FLAT
-    assert "the authority read you executed" in FLAT
-    assert "the consumer tool run you observed" in FLAT
+    assert "the authority you executed" in FLAT
+    assert "the tool you ran" in FLAT
 
 
 def test_no_source_means_open_choice_and_coverable():

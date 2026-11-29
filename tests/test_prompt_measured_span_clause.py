@@ -16,8 +16,8 @@ FLAT = re.sub(r"\s+", " ", PROMPT)
 
 
 def test_measured_span_clause_present():
-    assert "the span it measures is the MATCHED region" in FLAT
-    assert "not the region you meant to write" in FLAT
+    assert "the span that matters is the MATCHED region" in FLAT
+    assert "not the one you meant to write" in FLAT
 
 
 def test_measured_span_clause_states_the_mechanism():
@@ -32,14 +32,14 @@ def test_measured_span_clause_states_the_failure_mode():
 
 
 def test_measured_span_clause_states_the_repair():
-    assert "Compute the measurement on the consumer's matched span" in FLAT
+    assert "Compute the measurement on that matched span" in FLAT
     assert "with the same matching rule" in FLAT
 
 
 def test_measured_span_clause_sits_in_the_axis_paragraph():
     """It must extend §3(b)'s axis rule, not float elsewhere."""
-    i = FLAT.find("name how the consumer fixes its span")
+    i = FLAT.find("name the span the CONTRACT fixes")
     assert i != -1
-    j = FLAT.find("Compute the measurement on the consumer's matched span")
+    j = FLAT.find("Compute the measurement on that matched span")
     assert j != -1
     assert 0 < j - i < 600, "clause must be adjacent to the span rule it extends"

@@ -47,7 +47,7 @@ def test_step_closure_names_back_filling_as_the_tell():
     # the tell must be observable, not introspective
     assert "several steps closed in one stretch" in p
     # W3 uniqueness is the mechanical symptom of a back-filled batch
-    assert "command you already ran in an earlier step" in p
+    assert "command run in an earlier step" in p
 
 
 def test_step_closure_prescribes_the_granularity_repair():

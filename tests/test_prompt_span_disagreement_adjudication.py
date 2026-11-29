@@ -42,7 +42,7 @@ def test_the_failing_reading_is_the_consumers_number():
     """Why it fails: a value that moves with the span belongs to the span the
     consumer measures, so the one that moves is the one that counts."""
     s = _slice()
-    assert "a value that moves only with the span is the consumer's number" in s
+    assert "a value that moves only with the span is the number the comparison will read" in s
     assert "and it fails" in s
 
 

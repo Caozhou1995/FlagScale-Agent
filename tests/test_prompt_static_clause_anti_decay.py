@@ -90,7 +90,7 @@ def test_static_facet_row_requires_an_executed_probe():
     splits the old single sentence into its two halves.
     """
     assert "an entry with no executed probe is a sentence" in FLAT
-    assert "an entry claiming the result you expect is not a check" in FLAT
+    assert "one claiming the expected result is not a check" in FLAT
 
 
 def test_static_facet_requires_closeout_review_of_the_manifest():

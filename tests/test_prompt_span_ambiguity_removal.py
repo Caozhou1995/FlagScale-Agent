@@ -27,7 +27,7 @@ def test_states_the_design_time_preference():
 
 
 def test_names_the_parameter_and_the_collapse():
-    assert "When one free parameter decides whether the consumer's span extends" in FLAT
+    assert "When one free parameter decides whether that span extends" in FLAT
     assert "the two readings collapse to a single value" in FLAT
 
 
@@ -47,7 +47,7 @@ def test_requires_a_test_of_the_collapse():
 
 def test_extends_the_measured_span_clause_it_depends_on():
     """It must follow the diagnosis it operationalises, in the same paragraph."""
-    i = FLAT.find("Compute the measurement on the consumer's matched span")
+    i = FLAT.find("Compute the measurement on that matched span")
     j = FLAT.find("Span ambiguity is cheaper to remove than to satisfy")
     assert i != -1 and j != -1
     assert 0 < j - i < 400, "must attach to the span clause, not float elsewhere"

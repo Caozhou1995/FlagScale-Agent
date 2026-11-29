@@ -103,7 +103,7 @@ def test_prompt_states_the_division_of_labour_with_before_you_ship():
     back to back with no signpost, a reader cannot tell which to use when.
     """
     low = _prompt().lower()
-    assert "before you ship says how a consumer measures" in low and "lose anyway" in low, (
+    assert "before you ship says how the artifact is measured" in low and "lose anyway" in low, (
         "the FIVE TRAP SHAPES block must open by naming its division of labour "
         "with BEFORE YOU SHIP, or the two adjacent lists read as one"
     )
@@ -122,7 +122,7 @@ def test_prompt_trap_shapes_are_pure_mechanism_never_an_answer():
     # locate the BLOCK HEADING, not the first mention: the RUNTIME contract also
     # names "five trap shapes" (it points W4 at this block), so a bare substring
     # search would start the window inside the contract and pick up its digits.
-    heading = "five trap shapes — before you ship says how a consumer measures"
+    heading = "five trap shapes — before you ship says how the artifact is measured"
     start = low.index(heading)
     # The block ends where the next standalone paragraph begins. It used to end
     # at a heading naming a self-review slot, which went away when that beat was

@@ -75,7 +75,7 @@ def test_e8_names_the_dimension_relation_not_just_diligence():
         "E8 must condition the negative finding on what the carrier was written "
         "to carry -- that condition is the whole mechanism"
     )
-    assert "silence is not evidence" in e8.lower()
+    assert "silence is no evidence" in e8.lower()
 
 
 def test_e8_gives_the_two_exits():
@@ -85,7 +85,7 @@ def test_e8_gives_the_two_exits():
     it cannot reach -- the state that produced a fabricated answer elsewhere.
     """
     e8 = _e8()
-    assert "go to the carrier that holds it" in e8
+    assert "reach the carrier that holds it" in e8
     assert "UNCONSULTED" in e8
 
 

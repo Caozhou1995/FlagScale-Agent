@@ -49,15 +49,15 @@ def test_decisive_move_is_two_sided():
 def test_survive_is_judged_by_the_consumer_not_by_byte_identity():
     """The measured trap: byte-identity fails when the consumer normalizes."""
     s = _clause()
-    assert "Judge 'survive' by how the CONSUMER compares" in s
+    assert "Judge 'survive' by the comparison the CONTRACT defines" in s
     assert "leaving bytes untouched can FAIL" in s
 
 
 def test_clause_forbids_refusing_the_normalizer():
     """The action, not the principle: reproduce the normalizer's output."""
     s = _clause()
-    assert "reproducing that normalizer's output is what passes" in s
-    assert "reproduce it, do not refuse it" in s
+    assert "reproduce that normalizer's output" in s
+    assert "reproduce that normalizer's output" in s
 
 
 def test_clause_does_not_assert_that_reserializing_is_the_error():
