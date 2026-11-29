@@ -117,8 +117,8 @@ def test_satisfy_rule_is_not_pair_scoped():
     end = SYSTEM_PROMPT_STATIC.index("THE TRAP INVENTORY")
     s = " ".join(SYSTEM_PROMPT_STATIC[start:end].split())
     assert "ADMITS TWO READINGS, SATISFY BOTH" not in s
-    assert "cover the top-2 in the same run" in s
-    assert "cover with a switch defaulted to the dominant reading" in s
+    assert "when none dominates, cover the top-2" in s
+    assert "switch defaulted to the dominant reading" in s
     assert "Record the bet in the delivery notes" in s
 
 

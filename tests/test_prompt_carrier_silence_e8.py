@@ -176,3 +176,28 @@ def test_e8_fixes_the_enumeration_source_of_the_sub_requirement_list():
         "the omission question is what catches a dimension the authority settled "
         "but the task text never named"
     )
+
+
+def test_e8_keeps_a_slot_a_stand_in_cannot_refute():
+    """A reached substitute is a CHECKER, never the contract itself.
+
+    Measured 2026-11-29 (trials fuP8uRN / 8QYKP2w, both off 5-round readers and
+    a clean /app): the agent named "NEB recommends 1-2 extra bases 5' of the
+    recognition site", failed to fetch NEB, reached substitute carriers (Biopython
+    REBASE geometry, a SnapGene map) and let a carrier that simply does not carry
+    the 5' flanking dimension VETO a slot its own reading had produced. Both
+    trials shipped site@0 and died on `assert 0 >= 1`. So E8 must make the
+    agent's own construction primary and state that unrefuted + field-honest is
+    enough to keep the slot; the blocking wording must redden here.
+    """
+    e8 = _e8()
+    assert "A STAND-IN IS NOT THE CONTRACT" in e8, (
+        "without this the substitute silently replaces the contract's dimension set"
+    )
+    assert "only CHECKS" in e8 and "none can veto one" in e8, (
+        "a stand-in must be demoted to a checker that cannot delete a slot"
+    )
+    assert "KEEP it" in e8, (
+        "unrefuted and honest under the field/fact standard must LAND the slot, "
+        "not merely label its absence"
+    )

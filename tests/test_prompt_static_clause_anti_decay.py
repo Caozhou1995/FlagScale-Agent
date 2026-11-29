@@ -120,11 +120,11 @@ def test_static_reading_ledger_enumerates_defensible_readings():
 
 
 def test_static_dominance_test_uses_the_consumers_own_material():
-    assert "run a dominance test against the consumer's own material" in FLAT
+    assert "dominance test against the task's own material" in FLAT
 
 
 def test_static_covers_top2_in_the_same_run_when_undominated():
-    assert "when no reading dominates cover the top-2 in the same run" in FLAT
+    assert "when none dominates, cover the top-2" in FLAT
 
 
 def test_static_conditions_coverage_on_direction_of_loss():
@@ -139,8 +139,8 @@ def test_static_conditions_coverage_on_direction_of_loss():
     branches directly and closes with the bet-recording duty. The condition is
     what this test is about, and both branches survive verbatim.
     """
-    assert "cover both readings only when extra output is ignored" in FLAT
-    assert ("when extras are penalized cover with a switch defaulted to the "
+    assert "cover both when extra output is ignored" in FLAT
+    assert ("when extras are penalized, switch defaulted to the "
             "dominant reading") in FLAT
     assert "record the bet in the delivery notes" in FLAT
     # DELETED 2026-11-03 (capability gone as a separate sentence): the assert on
