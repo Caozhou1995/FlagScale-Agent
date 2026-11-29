@@ -124,7 +124,11 @@ def test_prompt_trap_shapes_are_pure_mechanism_never_an_answer():
     # search would start the window inside the contract and pick up its digits.
     heading = "five trap shapes — before you ship says how a consumer measures"
     start = low.index(heading)
-    end = low.index("w3 is a reading", start)
+    # The block ends where the next standalone paragraph begins. It used to end
+    # at a heading naming a self-review slot, which went away when that beat was
+    # disabled; anchoring on the DELIMITER keeps the scan honest without tying
+    # this test to a mechanism that no longer runs.
+    end = low.index("\n\n", start)
     block = text[start:end]
     assert len(block) > 300, f"trap-shape block looks truncated: {len(block)} chars"
     # the five shapes are NUMBERED (1)..(5); those labels are structure, not
