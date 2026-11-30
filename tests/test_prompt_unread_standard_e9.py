@@ -53,7 +53,8 @@ def test_e9_names_the_failure_shape_not_a_virtue():
         '"Which risk is higher"',      # the exact move the agent made
         "coin flip wearing evidence",   # what that move IS
         "no quoted rule forbidding",    # the licence to ship the element
-        "remembered vendor convention", # memory alone is grounds, not a disqualifier
+        "the field's practice does",    # field convention is grounds, not a disqualifier
+        "a \"recommendation\" label excludes nothing",  # the advisory-label escape is closed
         "SHIPS",                        # the action
         "cost the run",                 # the cost that settles the ranking
         "ORDER IS NOT NEGOTIABLE",      # the exchange rate: requirement beats guessed shape
