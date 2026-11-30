@@ -39,6 +39,13 @@ dependencies = [
     # optional extra would leave the very tools the prompt points at crashing
     # with ModuleNotFoundError in the isolated venv the harness creates.
     "numpy>=1.24",
+    # PDF decoding for web_fetch. Measured 2026-11-30: an authority that existed
+    # ONLY as a vendor PDF was downloaded (937,912 bytes) and then discarded as
+    # "unsupported Content-Type", so the document read as unreachable and the
+    # convention it states was guessed instead of read. Same failure shape as
+    # numpy above: an optional extra leaves the tool that needs it inert in the
+    # isolated venv, so it is a hard dependency.
+    "pypdf>=5.0",
 ]
 
 [project.optional-dependencies]
