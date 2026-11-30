@@ -25,7 +25,13 @@ def test_requires_is_no_longer_the_turnstile():
     # the old wording gated shipping on the standard *requiring* the element;
     # a trial could (and did) declare "not required" and walk through.
     assert "the unread standard or a remembered vendor convention requires" not in FLAT
-    assert "the unread standard states or the field's practice does" in FLAT
+    # 2026-12-01: trigger widened again — "states" only covered a standard that
+    # was READ and stated the element; XTEGdbQ shipped site@0 after writing
+    # "if NEB's guidance requires extra bases — those bytes are absent" (i.e.
+    # it treated an UNREAD standard as carrying no requirement). The clause now
+    # fires on "could require", plus an explicit unread-is-not-absence tag.
+    assert "the unread standard could require or the field's practice does" in FLAT
+    assert "unreachable is not absent" in FLAT
 
 
 def test_recommended_is_listed_among_the_unjustified_cut_labels():
