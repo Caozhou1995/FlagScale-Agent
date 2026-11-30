@@ -52,7 +52,8 @@ def test_e9_names_the_failure_shape_not_a_virtue():
     for face in (
         '"Which risk is higher"',      # the exact move the agent made
         "coin flip wearing evidence",   # what that move IS
-        "no quoted rule forbids",       # the licence to ship the element
+        "no quoted rule forbidding",    # the licence to ship the element
+        "remembered vendor convention", # memory alone is grounds, not a disqualifier
         "SHIPS",                        # the action
         "cost the run",                 # the cost that settles the ranking
         "ORDER IS NOT NEGOTIABLE",      # the exchange rate: requirement beats guessed shape
