@@ -227,6 +227,17 @@ class WebFetchTool(Tool):
                 f"domain (e.g. pypi mirror) to separate site-block from "
                 f"network-block, (4) check whether a local copy of the fact "
                 f"exists (installed package docs, load_knowledge)."
+                + (
+                    "\n\n[web_fetch] A 403 on a vendor's RENDERED page does not "
+                    "mean the document is unavailable: the same host usually "
+                    "serves the identical content as a downloadable file, and "
+                    "that path is served to scripts. Measured on one such host "
+                    "— the HTML page answered 403 while its PDF answered 200 "
+                    "with the full text. Try the document's own /media/ or "
+                    "/download/ or /files/ URL, or an archived copy."
+                    if code in (401, 403, 406, 429)
+                    else ""
+                )
                 + self._note_failure(url)
             )
         except requests.exceptions.ProxyError as e:
