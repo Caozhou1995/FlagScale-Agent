@@ -156,7 +156,9 @@ def test_e8_was_seated_without_raising_the_budget():
     to "seat a clause by compressing prose" — it rests on a USER RULING, not on
     shaving a live rule.
     """
-    assert PROMPT_BUDGET == 52_600, (
+    # RULING RECORDED (2026-11-30): 52_600 -> 52_700, USER-AUTHORIZED +100
+    # ("给你调高100预算") to seat the E8 exit condition. Same ratchet, new number.
+    assert PROMPT_BUDGET == 52_700, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )

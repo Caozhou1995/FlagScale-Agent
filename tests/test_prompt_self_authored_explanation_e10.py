@@ -104,10 +104,12 @@ class TestBudget:
         #   raise chain in prompt.py.
         #   52_400 -> 52_600 (2026-11-29) is USER-AUTHORIZED +200 for the
         #   unsettled-status cost-asymmetry clause ("(c)的话可以加，给提升200预算").
+        #   52_600 -> 52_700 (2026-11-30) is USER-AUTHORIZED +100
+        #   ("给你调高100预算") for the E8 exit condition.
         # Pinning the number keeps a later edit from quietly raising it again;
         # every future raise must be re-authorized and this line updated with it.
-        assert p.PROMPT_BUDGET == 52_600, (
-            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 52_600")
+        assert p.PROMPT_BUDGET == 52_700, (
+            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 52_700")
 
     def test_e10_cost_is_bounded(self):
         """E10 itself must stay inside the authorized slack (~214 chars). A
