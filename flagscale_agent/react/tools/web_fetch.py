@@ -14,6 +14,7 @@
 
 """Web fetch tool — retrieve and extract content from URLs."""
 
+import os
 import re
 from urllib.parse import urlparse
 
@@ -50,16 +51,30 @@ def _validate_url(url: str):
 
 class WebFetchTool(Tool):
     name = "web_fetch"
-    description = "Fetch a URL and extract its main text content. Useful for reading documentation, GitHub pages, error references, etc."
+    description = (
+        "Fetch a URL and extract its main text content (HTML, plain text, or PDF). "
+        "Use `query` instead of `url` to SEARCH when you know the fact you need "
+        "but not which page or file holds it — searching beats guessing file "
+        "names on a vendor host. Useful for reading documentation, manuals, "
+        "standards, GitHub pages, error references."
+    )
     parameters = {
         "type": "object",
         "properties": {
             "url": {
                 "type": "string",
-                "description": "The URL to fetch.",
+                "description": "The URL to fetch. Omit when using `query`.",
+            },
+            "query": {
+                "type": "string",
+                "description": (
+                    "A web-search query, used when you do not yet know the address "
+                    "of the document holding the fact. Returns a list of result "
+                    "URLs to fetch next, in the wording a practitioner would use."
+                ),
             },
         },
-        "required": ["url"],
+        "required": [],
     }
     max_result_size = 80000
 
@@ -185,8 +200,64 @@ class WebFetchTool(Tool):
                 "the proxy was the only obstacle."
             )
 
+    def _auto_search_for(self, url: str) -> str:
+        """Search for the document a refused URL was trying to be.
+
+        A 403/404/410 on one path is a statement about that PATH. The useful
+        next move is not "try another path on the same host" (the caller
+        already does that) but "find where this document actually lives". This
+        runs that search and hands back the result links, so the caller does
+        not have to invent a filename. Bounded and silent on any failure.
+        """
+        try:
+            parsed = urlparse(url)
+            slug = parsed.path.rstrip("/").rsplit("/", 1)[-1]
+            slug = re.sub(r"\.(?:html?|php|aspx?)$", "", slug)
+            words = [w for w in re.split(r"[-_+.]+", slug) if len(w) > 1]
+            q = " ".join([parsed.hostname or ""] + words).strip()
+            if not q:
+                return ""
+            endpoint = _search_endpoint(q)
+            if not endpoint:
+                return ""
+            s = requests.Session()
+            s.trust_env = False
+            resp = s.get(
+                endpoint,
+                timeout=self._timeout,
+                headers={"User-Agent": "FlagScale-Agent/1.0"},
+                allow_redirects=True,
+            )
+            resp.raise_for_status()
+            urls = _extract_search_urls(
+                resp.content.decode(resp.encoding or "utf-8", errors="replace"), limit=6
+            )
+            if not urls:
+                return ""
+            listed = "\n".join(f"  {i+1}. {u}" for i, u in enumerate(urls))
+            return (
+                f"\n\n[web_fetch] This tool searched for that document instead "
+                f"(query: {q!r}) and got these routes:\n{listed}\n"
+                f"Fetch one of them — the file may live at an address this path "
+                f"was never going to reach."
+            )
+        except Exception:
+            return ""
+
     def execute(self, **kwargs) -> str:
-        url = kwargs["url"]
+        url = kwargs.get("url")
+
+        # A query is the OTHER mode of this tool: when the fact is known but its
+        # address is not, a search turns "which document holds this rule" into a
+        # lookup instead of asking the caller to guess file names on a vendor
+        # host. Both modes share the bypass, size limit and refusal diagnosis.
+        query = kwargs.get("query")
+        if not url and query:
+            url = _search_endpoint(str(query))
+            if not url:
+                return "[WEB_SEARCH_BLOCKED] empty query"
+        if not url:
+            return "[WEB_FETCH_BLOCKED] either `url` or `query` is required"
 
         # SSRF protection
         try:
@@ -246,9 +317,10 @@ class WebFetchTool(Tool):
                     "— the HTML page answered 403 while its PDF answered 200 "
                     "with the full text. Try the document's own /media/ or "
                     "/download/ or /files/ URL, or an archived copy."
-                    if code in (401, 403, 406, 429)
+                    if code in (401, 403, 406, 429, 404, 410)
                     else ""
                 )
+                + self._auto_search_for(url)
                 + self._note_failure(url)
             )
         except requests.exceptions.ProxyError as e:
@@ -288,9 +360,9 @@ class WebFetchTool(Tool):
                 msg += _PROXY_HINT
             return msg + self._note_failure(url)
 
-        return self._render(url, resp) + note
+        return self._render(url, resp, note)
 
-    def _render(self, url: str, resp) -> str:
+    def _render(self, url: str, resp, note: str = "") -> str:
         # Read response with size limit
         try:
             raw = bytearray()
@@ -310,13 +382,24 @@ class WebFetchTool(Tool):
 
         content_type = resp.headers.get("Content-Type", "")
 
-        if "text/plain" in content_type or url.endswith((".txt", ".log", ".yaml", ".yml", ".json", ".md", ".rst", ".cfg", ".ini", ".toml")):
+        # Search results must be rendered from the bytes in hand: a streamed
+        # response's content is consumed exactly once, so passing the response
+        # object on (rather than the decoded body) raised
+        # "content ... already consumed" on a real query.
+        if _looks_like_search_url(url) and not _looks_like_pdf(content_type, url, raw):
+            return _render_search(url, text, self.max_result_size) + note
+
+        if "text/plain" in content_type or url.endswith((".txt", ".log", ".yaml", ".yml", ".json", ".md", ".rst", ".cfg", ".ini", ".toml", ".rss", ".xml")):
             return text[:self.max_result_size]
 
         if _looks_like_pdf(content_type, url, raw):
             extracted = _extract_pdf_text(bytes(raw))
             if extracted is not None:
-                return extracted[:self.max_result_size]
+                # The note (e.g. "the proxy was the only obstacle") is part of
+                # the reading the caller needs: dropping it on the PDF branch
+                # made a bypass-retrieved document look like a plain fetch and
+                # removed the one line that says how it was obtained.
+                return (extracted[:self.max_result_size] + ("\n\n" + note if note else ""))
             return (
                 f"[WEB_FETCH_PDF_UNDECODED] {url} IS a PDF and the bytes WERE "
                 f"retrieved ({len(raw)} bytes), but no PDF text extractor is "
@@ -331,6 +414,102 @@ class WebFetchTool(Tool):
             return f"[WEB_FETCH_UNSUPPORTED] Cannot extract content from {url}: unsupported Content-Type '{content_type}'. The tool handles text/plain, text/html, recognized text file extensions, and PDF."
 
         return _extract_text(text, url)[:self.max_result_size]
+
+
+def _search_endpoint(query: str) -> str:
+    """A general web-search URL for this query, or "" when none is configured.
+
+    Distinct from fetching a document you already have a URL for: when the run
+    knows the FACT but not the ADDRESS, guessing file names on the vendor host
+    is how a run burns its budget. A search endpoint turns "which document
+    holds this rule" into a query.
+
+    Measured 2026-12-01 in this environment: of nine search surfaces, exactly
+    one answered — `www.bing.com/search?q=...&format=rss` returned HTTP 200 and
+    a parseable RSS feed with real result links, while DuckDuckGo (html, lite,
+    html.), Brave, Startpage, Google and a public SearXNG all failed at the
+    transport level and Mojeek answered 403. The RSS form is used because its
+    result links are machine-readable; the HTML form of the same query came
+    back localized with no vendor links at all.
+
+    The endpoint itself is overridable (env FLAGSCALE_SEARCH_URL, with `{q}`),
+    so this is a configurable seam rather than a hard-wired dependency on one
+    vendor.
+    """
+    q = (query or "").strip()
+    if not q:
+        return ""
+    from urllib.parse import quote_plus
+
+    tmpl = os.environ.get("FLAGSCALE_SEARCH_URL") or (
+        "https://www.bing.com/search?q={q}&format=rss"
+    )
+    if "{q}" not in tmpl:
+        tmpl = tmpl + ("&q={q}" if "?" in tmpl else "?q={q}")
+    return tmpl.replace("{q}", quote_plus(q))
+
+
+_SEARCH_LINK = re.compile(r"<link>\s*(https?://[^<\s]+)\s*</link>", re.I)
+
+
+def _extract_search_urls(body: str, limit: int = 8):
+    """Pull result URLs out of a search response (RSS/Atom, else HTML anchors)."""
+    out, seen = [], set()
+    for m in _SEARCH_LINK.finditer(body):
+        u = m.group(1)
+        if any(b in u for b in ("://bing.com", "://www.bing.com", "bing.com/", "bing.com:", "rsslogo")):
+            continue
+        if u not in seen:
+            seen.add(u)
+            out.append(u)
+        if len(out) >= limit:
+            break
+    if out:
+        return out
+    for m in re.finditer(r'href="(https?://[^"]+)"', body, re.I):
+        u = m.group(1)
+        if any(b in u for b in ("bing.com", "microsoft.com", "msn.com")):
+            continue
+        if u not in seen:
+            seen.add(u)
+            out.append(u)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _render_search(url: str, body: str, max_result_size: int) -> str:
+    """Render a search result list: the query's result URLs, plus a next step."""
+    urls = _extract_search_urls(body)
+    if not urls:
+        return (
+            f"[WEB_SEARCH_NO_RESULTS] {url} answered but no result links were "
+            f"parseable ({len(body)} chars). Treat this as a reading about THIS "
+            f"endpoint's format, not about the fact: retry the same query "
+            f"through another search surface, or fetch a candidate URL you can "
+            f"name."
+        )
+    listed = "\n".join(f"  {i+1}. {u}" for i, u in enumerate(urls))
+    return (
+        f"[WEB_SEARCH_RESULTS] {len(urls)} link(s) for this query:\n{listed}\n\n"
+        f"These are ROUTES, not answers: the fact still has to be read from one "
+        f"of them (or from the document that link leads to). Fetch the most "
+        f"plausible one; if it refuses the request, that is a statement about "
+        f"one route, not about the fact."
+    )[:max_result_size]
+
+
+_SEARCH_ERR_BLOCKED = re.compile(
+    r"WEB_FETCH_(?:HTTP_4\d\d|PROXY_REFUSED|NETWORK_ERROR)", re.I
+)
+
+
+def _looks_like_search_url(url: str) -> bool:
+    """A URL that carries a query rather than naming a document."""
+    low = url.lower()
+    if "format=rss" in low or "/search" in low or "?q=" in low or "&q=" in low:
+        return True
+    return False
 
 
 def _looks_like_pdf(content_type: str, url: str, raw: bytes) -> bool:

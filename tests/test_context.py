@@ -961,7 +961,9 @@ class TestPromptIntegrity:
         # read task_plan.get_active(); the other 28 fire with or without one.
         # The prompt now names the two consequences that actually hold.
         assert "the first file write with no plan is blocked" in SYSTEM_PROMPT_STATIC
-        assert "the stall detector has no step to measure progress against" in SYSTEM_PROMPT_STATIC
+        # STALE ANCHOR retargeted 2026-12-01: "stall detector" is a harness-internal
+        # term; the clause now glosses it (same consequence, reader-legible).
+        assert "stall detector (the harness's inactivity check) has no step to measure progress against" in SYSTEM_PROMPT_STATIC
 
     def test_method_switch_cannot_retarget_easier_goal(self):
         """Method-switch must not be usable to disguise lowering the bar /

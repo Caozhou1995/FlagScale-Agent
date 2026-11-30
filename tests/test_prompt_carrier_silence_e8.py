@@ -164,7 +164,10 @@ def test_e8_was_seated_without_raising_the_budget():
     # ("给你抬高200预算") to seat the guessed-consumer-ranks-last clause.
     # RULING RECORDED (2026-12-01): 53_300 -> 53_360, USER-AUTHORIZED (+200 cap)
     # ("如果要抬的话，不得超过200") for the dominance-penalty-must-be-stated rule.
-    assert PROMPT_BUDGET == 53_360, (
+    # RULING RECORDED (2026-12-01): 53_360 -> 53_860, USER-AUTHORIZED +500
+    # ("我再给你提升500预算，要求是把网络搜索这个意识进到prompt里") to seat the
+    # search-first / 403-is-not-absent route rule in the E1 paragraph.
+    assert PROMPT_BUDGET == 53_860, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )
@@ -183,7 +186,7 @@ def test_e8_fixes_the_enumeration_source_of_the_sub_requirement_list():
     demand the omission question; diligence-only wording must redden here.
     """
     e8 = _e8()
-    assert "from ITS OWN items" in e8, (
+    assert "from the standard's own items" in e8, (
         "E8 must fix the ENUMERATION SOURCE of the sub-requirement list -- "
         "otherwise the list is rebuilt from the task's nouns and silently narrows"
     )

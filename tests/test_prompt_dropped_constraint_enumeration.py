@@ -64,7 +64,9 @@ def test_dropping_is_named_a_bet():
 def test_unreachable_authority_is_not_evidence_for_dropping():
     """E7 says a failed call indicts your call; it must not license omission."""
     r = _rendered()
-    assert "an unreachable authority is not its evidence" in r
+    # STALE ANCHOR retargeted 2026-12-01: the pronoun "its" had no antecedent;
+    # the clause now says what the unreachable authority is NOT evidence FOR.
+    assert "an unreachable authority is not evidence that the constraint does not bind" in r
 
 
 def test_binding_class_is_named_not_just_value_readings():
