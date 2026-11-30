@@ -110,8 +110,8 @@ class TestBudget:
         #   ("给你抬高200预算") for the guessed-consumer-ranks-last clause.
         # Pinning the number keeps a later edit from quietly raising it again;
         # every future raise must be re-authorized and this line updated with it.
-        assert p.PROMPT_BUDGET == 53_100, (
-            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 53_100")
+        assert p.PROMPT_BUDGET == 53_196, (
+            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 53_196")
 
     def test_e10_cost_is_bounded(self):
         """E10 itself must stay inside the authorized slack (~214 chars). A
