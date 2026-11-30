@@ -44,7 +44,9 @@ def test_requires_is_no_longer_the_turnstile():
 def test_recommended_is_listed_among_the_unjustified_cut_labels():
     # STALE ANCHOR 2026-12-01: retired '"canonical" or "recommended" ...' when
     # 'a convention' joined the unjustified-cut list (RcPVJVM's exact phrase).
-    assert '"canonical", "recommended" or "a convention" with no quoted rule behind it is an unjustified cut' in FLAT
+    # 2026-12-01: list generalised again — RcPVJVM's deciding sentence was
+    # "Which strict reading is more plausible?", so 'more plausible' joined it.
+    assert '"canonical", "recommended" or "a convention", or "more plausible", with no quoted rule behind it is an unjustified cut' in FLAT
 
 
 def test_the_cut_still_requires_a_quoted_rule():
