@@ -37,7 +37,7 @@ def test_unsettled_status_is_decided_by_cost_asymmetry():
         "the unsettled-status sentence is gone; without it a label can settle an "
         "undecided element the wrong way"
     )
-    assert "decide it by cost asymmetry, not by a label" in body, (
+    assert "cost asymmetry decides, not a label" in body, (
         "the sentence must name cost asymmetry AND exclude the label as a "
         "resolver; naming only one half leaves the label route open"
     )
@@ -46,11 +46,30 @@ def test_unsettled_status_is_decided_by_cost_asymmetry():
 def test_cost_asymmetry_names_both_sides():
     """A tie-break is only usable if both costs are stated concretely."""
     body = _static()
-    assert "ignored bytes cost nothing" in body, (
+    assert "FIXED at ignored bytes" in body, (
         "the 'shipping is cheap' side is missing -- then 'include' looks risky"
     )
     assert "dropping risks the whole run" in body, (
         "the 'dropping is expensive' side is missing -- then omitting looks free"
+    )
+
+
+def test_a_guessed_consumer_ranks_last():
+    """A guess at what a consumer checks must not outrank the domain.
+
+    Observed twice on one prompt byte string: the solver named the element the
+    field requires, quoted the clause forbidding the drop, then dropped it to fit
+    a parser it had invented -- and called that a bet.
+    """
+    body = _static()
+    assert "GUESSED consumer check is never a shipping cost" in body, (
+        "without this the shipping side can be re-priced against a guessed checker"
+    )
+    assert "below the domain standard" in body, (
+        "the guess must be ranked BELOW the domain standard, not weighed against it"
+    )
+    assert "below the field's own convention" in body, (
+        "field convention must win over the guess, not be traded off against it"
     )
 
 
