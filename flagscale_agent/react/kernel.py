@@ -105,6 +105,14 @@ class AgentKernel:
     # value >1 gives it room to react while still catching a stuck re-emit loop
     # long before max_iter.
     MAX_CONSECUTIVE_COMPLETION_BLOCKS = 5
+    #: Char length of ONE thinking block above which the long-thinking
+    #: self-check nudge fires (0 disables). Empirical, not tuned: over 1179
+    #: measured real thinking blocks the distribution is p50=1838, p75=5949,
+    #: p90=16790 chars, so 6000 fires on the longest ~25% only — long enough
+    #: for a chain to have accumulated a conclusion worth re-reading, rare
+    #: enough to stay interruptive instead of becoming background noise.
+    LONG_THINKING_NUDGE_CHARS: int = 6000
+
     # In-stream thinking wall: mirrors agent's IN_STREAM_THINKING_WALL_SEC
     # (240s, agent.py L1279). Used by the endgame arming arithmetic so the
     # forced-call window is guaranteed to contain a stream boundary.
@@ -657,6 +665,42 @@ class AgentKernel:
                 # when the provider emits no reasoning — a guard must read that
                 # as "no thinking this turn", never as stale text from before.
                 d.last_thinking_text = response.get("thinking") or ""
+
+                # ── Long-thinking self-check nudge ─────────────────────────
+                # MEASURED MOTIVATION — read this before changing the wording.
+                # The agent's own reasoning is ALREADY in its context (persisted
+                # as content-block thinking; 303 of 305 session logs carry it),
+                # so this is not a visibility fix. What is measured is that a
+                # LONG monolithic chain keeps its own earlier conclusion and
+                # later drops a requirement it had just stated: on one assembly
+                # task, 167 of 167 failing trials had stated the rule, and 81%
+                # then overrode it with an argument about what a guessed
+                # consumer would accept. A one-line interruption placed after
+                # such a chain, BEFORE the next tool runs, asks for the one
+                # thing a self-consistent chain cannot do for itself: re-read
+                # the decision rather than restate it.
+                #
+                # Injection rides append_advisory_fn, which appends to the most
+                # recent tool_result (never a fresh user message) and scrolls
+                # out with it — measured contract, same channel as every guard.
+                if (self.LONG_THINKING_NUDGE_CHARS > 0
+                        and len(d.last_thinking_text or "")
+                        >= self.LONG_THINKING_NUDGE_CHARS):
+                    try:
+                        d.append_advisory_fn(
+                            "You just produced a long reasoning chain. Before "
+                            "your next action, re-read it and answer ONE "
+                            "question: which requirement did that chain "
+                            "conclude, and are you about to drop, weaken or "
+                            "special-case any of it? If so, the requirement "
+                            "stays — a guess about what a consumer will accept "
+                            "is not evidence against it."
+                        )
+                        d.display.warn(
+                            "[long-thinking nudge] self-check advisory injected"
+                        )
+                    except Exception:
+                        pass
 
                 if d.on_response_fn:
                     d.on_response_fn(response)
