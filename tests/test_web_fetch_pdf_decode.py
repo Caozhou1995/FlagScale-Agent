@@ -229,3 +229,52 @@ class TestRealAuthorityPdf(unittest.TestCase):
         norm = out.replace("\u00b4", "'").replace("\u2019", "'").lower()
         self.assertIn("must possess", norm)
         self.assertIn("flanking bases", norm)
+
+
+class TestErrorClassificationThroughBypass(unittest.TestCase):
+    """A real HTTP status learned by the bypass must outrank the proxy error.
+
+    Measured on the real host: the HTML page answered 403 through the bypass
+    while the proxy raised CONNECT 500. Raising the FIRST error reported that
+    403 as "proxy refused" and suppressed the document-route hint, so a solver
+    never learned the same content was one downloadable file away.
+    """
+
+    def test_403_through_bypass_is_reported_as_403(self):
+        import flagscale_agent.react.tools.web_fetch as mod
+        import requests
+
+        class _R:
+            status_code = 403
+            headers = {"Content-Type": "text/html"}
+            encoding = "utf-8"
+
+            def raise_for_status(self):
+                raise requests.HTTPError(response=self)
+
+            def iter_content(self, chunk_size=8192):
+                yield b""
+
+        class _S:
+            def get(self, url, **kw):
+                return _R()
+
+        def _boom(url, **kw):
+            raise requests.exceptions.ProxyError("CONNECT 500")
+
+        orig = (mod.requests.get, mod.requests.Session, mod._validate_url)
+        mod.requests.get = _boom
+        mod.requests.Session = lambda: _S()
+        mod._validate_url = lambda u: None
+        try:
+            out = mod.WebFetchTool(timeout=5).execute(url="https://vendor.example/page")
+        finally:
+            mod.requests.get, mod.requests.Session, mod._validate_url = orig
+
+        self.assertIn("[WEB_FETCH_HTTP_403]", out)
+        self.assertNotIn("[WEB_FETCH_PROXY_REFUSED]", out)
+        # The actionable route must survive: same host, downloadable form.
+        self.assertTrue(
+            "download" in out or "media" in out,
+            "a 403 must name the document-file route, not just 'host blocks bots'",
+        )

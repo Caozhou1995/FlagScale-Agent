@@ -168,7 +168,15 @@ class WebFetchTool(Tool):
                     stream=True,
                 )
                 resp.raise_for_status()
-            except requests.RequestException:
+            except requests.RequestException as second:
+                # Prefer a REAL HTTP STATUS learned by the bypass over the
+                # first transport-level failure: a 403 through the bypass is a
+                # far more actionable reading than "the proxy refused", and
+                # raising the first error hid the 403 branch entirely
+                # (measured: a 403 page reported as PROXY_REFUSED with no
+                # document-route hint).
+                if isinstance(second, requests.HTTPError) and second.response is not None:
+                    raise second
                 raise first
             return resp, (
                 "[web_fetch] The ambient proxy refused or 5xx'd this URL "
