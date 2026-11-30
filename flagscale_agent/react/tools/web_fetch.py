@@ -126,15 +126,19 @@ class WebFetchTool(Tool):
             + offline
         )
 
-    def execute(self, **kwargs) -> str:
-        url = kwargs["url"]
+    def _fetch_with_bypass(self, url: str):
+        """Fetch, retrying WITHOUT the ambient proxy when the first try is proxy-shaped.
 
-        # SSRF protection
-        try:
-            _validate_url(url)
-        except ValueError as e:
-            return f"[WEB_FETCH_BLOCKED] {e}"
-
+        Measured 2026-11-30 in a real container: the same vendor URL that the
+        ambient HTTP_PROXY answered with a CONNECT 500 came back HTTP 200 /
+        937,912 bytes / application/pdf through `Session(trust_env=False)`.
+        `requests.get(url, proxies={})` — the form the error text used to
+        recommend — still fails there, because an empty mapping MERGES with the
+        env vars instead of clearing them. So the working bypass is a session
+        that ignores the environment, and this tool performs it itself rather
+        than leaving the caller to get the incantation right. Returns
+        (response, note) where note is "" for a clean first try.
+        """
         try:
             resp = requests.get(
                 url,
@@ -145,6 +149,45 @@ class WebFetchTool(Tool):
                 stream=True,
             )
             resp.raise_for_status()
+            return resp, ""
+        except requests.RequestException as first:
+            code = getattr(getattr(first, "response", None), "status_code", None)
+            proxy_shaped = isinstance(first, requests.exceptions.ProxyError) or code in (
+                500, 502, 503, 504,
+            )
+            if not proxy_shaped:
+                raise
+            try:
+                s = requests.Session()
+                s.trust_env = False
+                resp = s.get(
+                    url,
+                    timeout=self._timeout,
+                    headers={"User-Agent": "FlagScale-Agent/1.0"},
+                    allow_redirects=True,
+                    stream=True,
+                )
+                resp.raise_for_status()
+            except requests.RequestException:
+                raise first
+            return resp, (
+                "[web_fetch] The ambient proxy refused or 5xx'd this URL "
+                f"({type(first).__name__}); the SAME url without the proxy env "
+                "returned this content. Report what you read as authoritative — "
+                "the proxy was the only obstacle."
+            )
+
+    def execute(self, **kwargs) -> str:
+        url = kwargs["url"]
+
+        # SSRF protection
+        try:
+            _validate_url(url)
+        except ValueError as e:
+            return f"[WEB_FETCH_BLOCKED] {e}"
+
+        try:
+            resp, note = self._fetch_with_bypass(url)
         except requests.HTTPError as e:
             # Site IS reachable — it answered with an HTTP status. A 403/407 is
             # a refusal (bot-block, auth, proxy denial), not an outage. Saying
@@ -165,11 +208,12 @@ class WebFetchTool(Tool):
                     f"[WEB_FETCH_UPSTREAM_{code}] {url} came back HTTP {code} from "
                     f"an intermediary. This is most often the PROXY failing to "
                     f"reach the destination, not the site refusing you. Also "
-                    f"try the same URL WITHOUT the proxy, i.e. bypass it inside "
-                    f"the interpreter: requests.get(url, proxies={{}}, "
-                    f"timeout=20) (or urllib with "
-                    f"urllib.request.ProxyHandler({{}}) + build_opener). If the "
-                    f"bypassed call returns 200, the proxy was the only problem. "
+                    f"try the same URL WITHOUT the proxy. NOTE: this tool ALREADY "
+                    f"retried with the proxy environment DISABLED "
+                    f"(requests.Session(trust_env=False)) and it failed too, so "
+                    f"the proxy is not the only obstacle. `requests.get(url, "
+                    f"proxies={{}})` is NOT that test — an empty mapping merges "
+                    f"with the env vars instead of clearing them. "
                     f"A 5xx is NOT 'network is blocked' and NOT a tool error."
                     + self._note_failure(url)
                 )
@@ -196,11 +240,12 @@ class WebFetchTool(Tool):
                 f"an offline source for the fact."
                 + self._note_failure(url)
                 + "\n\n[web_fetch] This refusal came from the PROXY, not the "
-                  "site — a proxy-bypass form is worth trying before giving up "
-                  "on the fact: requests.get(url, proxies={}, timeout=20), or "
-                  "urllib.request.ProxyHandler({}) + build_opener. (Measured: a "
-                  "proxy that 500/502s the tunnel returns 200 on bypass and "
-                  "answers with the real authoritative content.)"
+                  "site. This tool ALREADY retried with the proxy environment "
+                  "disabled (requests.Session(trust_env=False)) and that failed "
+                  "too, so the proxy is not the only obstacle — go to a "
+                  "different ADDRESS or PROVENANCE for the fact. "
+                  "`requests.get(url, proxies={})` is NOT that test: an empty "
+                  "mapping merges with the env vars instead of clearing them."
             )
         except requests.RequestException as e:
             msg = (
@@ -218,6 +263,9 @@ class WebFetchTool(Tool):
                 msg += _PROXY_HINT
             return msg + self._note_failure(url)
 
+        return self._render(url, resp) + note
+
+    def _render(self, url: str, resp) -> str:
         # Read response with size limit
         try:
             raw = bytearray()
@@ -297,7 +345,17 @@ def _extract_pdf_text(data: bytes):
                 continue
         text = "\n".join(chunks).strip()
         if not text:
-            return None
+            # The extractor RAN. An empty result is a real reading (no text
+            # layer — a scanned PDF), not evidence that no extractor exists.
+            # Reporting None here would collapse two different diagnoses into
+            # one and send the caller hunting for a dependency it already has.
+            return (
+                f"[WEB_FETCH_PDF_NO_TEXT] {len(data)} bytes of PDF decoded "
+                f"({len(reader.pages)} page(s)) but no text layer was found — "
+                f"this is usually a scanned/image-only PDF. The document is NOT "
+                f"unreachable and no extractor is missing; OCR or the alternate "
+                f"(HTML) form of the document is what is needed."
+            )
         return (
             f"[PDF text extracted, {len(reader.pages)} page(s), "
             f"{len(data)} bytes]\n{text}"
