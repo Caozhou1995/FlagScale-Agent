@@ -16,9 +16,16 @@ FLAT = " ".join(SRC.read_text(encoding="utf-8").lower().split())
 
 def test_advisory_label_is_not_an_exclusion():
     # the label the trial used must be named and voided, in E9 itself
-    assert 'a "recommendation" label excludes nothing' in FLAT
+    # STALE ANCHOR 2026-12-01: retired 'a "recommendation" label excludes nothing'
+    # when the label axis was GENERALISED (RcPVJVM shipped site@0 after calling the
+    # 5' flank "a tool convention, not a cut-site rule" — a label outside the old
+    # enumeration). The face is now name-independent, which subsumes it.
+    assert "no label narrows the rule" in FLAT
+    assert "only a quoted rule excludes" in FLAT
     # and the only thing that may still exclude it is a quoted rule
-    assert "only a quoted rule does" in FLAT
+    # STALE ANCHOR 2026-12-01: 'only a quoted rule does' retired with the same
+    # generalisation; the executable face is now 'only a quoted rule excludes'.
+    assert "only a quoted rule excludes" in FLAT
 
 
 def test_requires_is_no_longer_the_turnstile():
@@ -35,7 +42,9 @@ def test_requires_is_no_longer_the_turnstile():
 
 
 def test_recommended_is_listed_among_the_unjustified_cut_labels():
-    assert '"canonical" or "recommended" with no quoted rule behind it is an unjustified cut' in FLAT
+    # STALE ANCHOR 2026-12-01: retired '"canonical" or "recommended" ...' when
+    # 'a convention' joined the unjustified-cut list (RcPVJVM's exact phrase).
+    assert '"canonical", "recommended" or "a convention" with no quoted rule behind it is an unjustified cut' in FLAT
 
 
 def test_the_cut_still_requires_a_quoted_rule():

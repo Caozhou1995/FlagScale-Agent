@@ -54,7 +54,7 @@ def test_e9_names_the_failure_shape_not_a_virtue():
         "coin flip wearing evidence",   # what that move IS
         "no quoted rule forbidding",    # the licence to ship the element
         "the field's practice does",    # field convention is grounds, not a disqualifier
-        "a \"recommendation\" label excludes nothing",  # the advisory-label escape is closed
+        "no label narrows the rule",  # the advisory-label escape is closed, name-independently
         "SHIPS",                        # the action
         "cost the run",                 # the cost that settles the ranking
         "ORDER IS NOT NEGOTIABLE",      # the exchange rate: requirement beats guessed shape

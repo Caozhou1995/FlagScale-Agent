@@ -235,7 +235,9 @@ def test_e8_a_category_you_author_never_keeps_a_dimension_out():
     the same work as a quoted rule, and the sentence above never fires.
     """
     body = FLAT
-    assert "a CATEGORY you author ('optional', 'recommended', 'vendor-specific') never keeps it out" in body, (
+    # STALE ANCHOR 2026-12-01: the enumeration was re-pointed at the label that was
+    # actually used ('tool convention' in RcPVJVM) instead of the loan-word pair.
+    assert "a CATEGORY you author ('optional', 'tool convention') never keeps it out" in body, (
         "E8 must state that a category the agent authors cannot keep a dimension "
         "the authority's text carries OUT of the sub-requirement list"
     )
