@@ -73,6 +73,23 @@ def test_a_guessed_consumer_ranks_last():
     )
 
 
+def test_a_cut_called_safer_is_still_the_guessed_veto():
+    """The shape that survived one round of the fix.
+
+    Observed: one trial reasoned 'a grader might check the primer starts with
+    <marker>; safer: start exactly with it' and dropped the field's element --
+    the same guessed veto wearing a safety word instead of a probability word.
+    A safety/cleanliness label with no quoted rule behind it is not a reason.
+    """
+    body = _static()
+    assert 'IS the guessed-veto' in body, (
+        "a guessed veto dressed as 'safer/cleaner/canonical' must be named"
+    )
+    assert 'no QUOTED rule behind it' in body, (
+        "the only admissible ground for the cut must be a quoted rule"
+    )
+
+
 def test_the_label_route_stays_closed():
     """Regression guard on the historical failure shape: the label must not be
     promotable to a conclusion anywhere in the prompt."""
