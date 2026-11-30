@@ -50,7 +50,7 @@ def _flat() -> str:
 
 FLAT = _flat()
 
-CLAUSE_HEAD = "Do not close a choice by guessing a scorer"
+CLAUSE_HEAD = "Do not close a choice to fit a shape nobody stated"
 NEXT_SECTION = "THE TRAP INVENTORY"
 
 
@@ -81,7 +81,7 @@ def test_clause_exists_inside_section_5():
 def test_guessing_the_consumer_is_named_as_a_bet_not_evidence():
     """The failure mechanism, named at the level of the act performed."""
     body = _clause()
-    assert "guessing a scorer" in body
+    assert "fit a shape nobody stated" in body
     assert "bet on unread bytes" in body
 
 

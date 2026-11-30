@@ -62,7 +62,7 @@ def test_a_guessed_consumer_ranks_last():
     a parser it had invented -- and called that a bet.
     """
     body = _static()
-    assert "GUESSED consumer check is never a shipping cost" in body, (
+    assert "A shape nobody stated is never a shipping cost" in body, (
         "without this the shipping side can be re-priced against a guessed checker"
     )
     assert "below the domain standard" in body, (
@@ -82,7 +82,7 @@ def test_a_cut_called_safer_is_still_the_guessed_veto():
     A safety/cleanliness label with no quoted rule behind it is not a reason.
     """
     body = _static()
-    assert 'IS the guessed-veto' in body, (
+    assert 'IS an unjustified cut' in body, (
         "a guessed veto dressed as 'safer/cleaner/canonical' must be named"
     )
     assert 'no QUOTED rule behind it' in body, (

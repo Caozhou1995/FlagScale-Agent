@@ -57,7 +57,7 @@ def test_e9_names_the_failure_shape_not_a_virtue():
         "SHIPS",                        # the action
         "cost the run",                 # the cost that settles the ranking
         "ORDER IS NOT NEGOTIABLE",      # the exchange rate: requirement beats guessed shape
-        "outranks any shape you merely imagine",  # what the order says
+        "outranks any shape not stated in the task text or its authorities",  # what the order says
         "not a judgement call",         # not a hedged preference
     ):
         assert face in FLAT, f"E9 lost its executable face: {face!r}"
@@ -68,7 +68,7 @@ def test_e9_survives_a_stoned_reader():
     seg = FLAT[FLAT.index("E9 AN UNREAD STANDARD"):]
     seg = seg.split("Each rank exists because ignoring it lost a run.")[0]
     assert len(seg) > 200, "E9 too short to carry its rule"
-    assert "checker you never read" in seg, "must scope itself to the unread-standard case"
+    assert "coin flip wearing evidence" in seg, "must scope itself to the unread-standard case"
 
 
 def test_earlier_ranks_were_not_evicted_to_seat_e9():

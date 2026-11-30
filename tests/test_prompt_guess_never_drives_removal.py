@@ -6,7 +6,7 @@ FLAT = " ".join(SRC.read_text(encoding="utf-8").lower().split())
 
 
 def test_guess_never_justifies_removal_clause_is_present():
-    assert "a guess at how a scorer might check never justifies removing what the authority requires" in FLAT
+    assert "an unstated shape never justifies removing what the authority requires" in FLAT
 
 
 def test_only_a_stated_conflict_permits_removal():
@@ -17,8 +17,8 @@ def test_only_a_stated_conflict_permits_removal():
 
 
 def test_clause_is_adjacent_to_the_no_grader_guessing_rule():
-    i = FLAT.find("do not close a choice by guessing a scorer")
-    j = FLAT.find("a guess at how a scorer might check")
+    i = FLAT.find("do not close a choice to fit a shape nobody stated")
+    j = FLAT.find("an unstated shape never justifies removing")
     assert i != -1 and j != -1 and 0 < j - i < 700
 
 
