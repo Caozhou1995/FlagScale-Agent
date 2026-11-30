@@ -253,9 +253,31 @@ class WebFetchTool(Tool):
         # host. Both modes share the bypass, size limit and refusal diagnosis.
         query = kwargs.get("query")
         if not url and query:
-            url = _search_endpoint(str(query))
-            if not url:
+            surfaces = _search_surfaces(str(query))
+            if not surfaces:
                 return "[WEB_SEARCH_BLOCKED] empty query"
+            # A search surface can answer 200 with an EMPTY feed (measured), so
+            # one empty result is a reading about that surface, not about the
+            # fact. Try the next surface before reporting no results.
+            tried, last = [], None
+            for surface in surfaces:
+                tried.append(surface)
+                try:
+                    resp, note = self._fetch_with_bypass(surface)
+                except requests.RequestException as e:
+                    last = f"[WEB_SEARCH_ROUTE_FAILED] {surface}: {type(e).__name__}"
+                    continue
+                rendered = self._render(surface, resp, note)
+                if rendered.startswith("[WEB_SEARCH_RESULTS]"):
+                    return rendered
+                last = rendered
+            return (last or "") + (
+                "\n\n[web_fetch] Tried %d search surface(s); none returned "
+                "parseable links. That is a reading about these endpoints, not "
+                "about the fact — fetch a candidate URL you can name, or search "
+                "again with different wording a practitioner would use."
+                % len(tried)
+            )
         if not url:
             return "[WEB_FETCH_BLOCKED] either `url` or `query` is required"
 
@@ -447,6 +469,36 @@ def _search_endpoint(query: str) -> str:
     if "{q}" not in tmpl:
         tmpl = tmpl + ("&q={q}" if "?" in tmpl else "?q={q}")
     return tmpl.replace("{q}", quote_plus(q))
+
+
+def _search_surfaces(query: str):
+    """Every search URL worth trying for one query, best first.
+
+    Measured in this environment (2026-12-01): the RSS surface answers 200 on
+    most calls but returns an EMPTY feed on some — three identical calls gave
+    links, no links, links. One surface is therefore not a reading about the
+    fact, and a caller that stops after the first empty feed concludes "no
+    results" when a retry would have found them. Each surface is a different
+    route to the same answer; the caller tries them in order and stops at the
+    first that yields links.
+    """
+    q = (query or "").strip()
+    if not q:
+        return []
+    from urllib.parse import quote_plus
+
+    qs = quote_plus(q)
+    primary = _search_endpoint(q)
+    out, seen = [], set()
+    for u in (
+        primary,
+        f"https://cn.bing.com/search?q={qs}&format=rss",
+        f"https://www.bing.com/search?q={qs}&format=rss&cc=US",
+    ):
+        if u and u not in seen:
+            seen.add(u)
+            out.append(u)
+    return out
 
 
 _SEARCH_LINK = re.compile(r"<link>\s*(https?://[^<\s]+)\s*</link>", re.I)
