@@ -240,10 +240,70 @@ class WebFetchTool(Tool):
         if "text/plain" in content_type or url.endswith((".txt", ".log", ".yaml", ".yml", ".json", ".md", ".rst", ".cfg", ".ini", ".toml")):
             return text[:self.max_result_size]
 
+        if _looks_like_pdf(content_type, url, raw):
+            extracted = _extract_pdf_text(bytes(raw))
+            if extracted is not None:
+                return extracted[:self.max_result_size]
+            return (
+                f"[WEB_FETCH_PDF_UNDECODED] {url} IS a PDF and the bytes WERE "
+                f"retrieved ({len(raw)} bytes), but no PDF text extractor is "
+                f"installed here. The document is not unreachable — only this "
+                f"tool's decoding is. Decode it inside the interpreter, e.g. "
+                f"pypdf: PdfReader(io.BytesIO(resp.content)) and concatenate "
+                f"page.extract_text(); or pdftotext/similar if present. Do not "
+                f"report the document as unavailable."
+            )
+
         if "text/html" not in content_type and "application/xhtml" not in content_type:
-            return f"[WEB_FETCH_UNSUPPORTED] Cannot extract content from {url}: unsupported Content-Type '{content_type}'. The tool only handles text/plain, text/html, and recognized text file extensions."
+            return f"[WEB_FETCH_UNSUPPORTED] Cannot extract content from {url}: unsupported Content-Type '{content_type}'. The tool handles text/plain, text/html, recognized text file extensions, and PDF."
 
         return _extract_text(text, url)[:self.max_result_size]
+
+
+def _looks_like_pdf(content_type: str, url: str, raw: bytes) -> bool:
+    """A PDF is recognised by header/extension, never by a guess about the URL path."""
+    if "application/pdf" in content_type or url.lower().split("?")[0].endswith(".pdf"):
+        return True
+    return raw[:5] == b"%PDF-"
+
+
+def _extract_pdf_text(data: bytes):
+    """Extract text from PDF bytes; None when no extractor is installed.
+
+    Measured 2026-11-30: the authoritative document for a task family lived ONLY
+    as a PDF behind a vendor's site (its rendered HTML page answered 403 to
+    bots, the PDF answered 200). This tool downloaded all 937,912 bytes and then
+    threw them away with "[WEB_FETCH_UNSUPPORTED] unsupported Content-Type
+    'application/pdf'", so the agent reported the vendor as unreachable and fell
+    back to guessing a convention it had already half-remembered. The bytes were
+    never the problem; the decoder was.
+
+    Returns None (not a refusal string) when no extractor exists, so the caller
+    can tell "document unreachable" apart from "this tool cannot read it yet".
+    """
+    try:
+        import io as _io
+
+        from pypdf import PdfReader  # optional dependency
+    except Exception:
+        return None
+    try:
+        reader = PdfReader(_io.BytesIO(data))
+        chunks = []
+        for page in reader.pages:
+            try:
+                chunks.append(page.extract_text() or "")
+            except Exception:
+                continue
+        text = "\n".join(chunks).strip()
+        if not text:
+            return None
+        return (
+            f"[PDF text extracted, {len(reader.pages)} page(s), "
+            f"{len(data)} bytes]\n{text}"
+        )
+    except Exception as e:  # malformed PDF is a real reading, not a tool bug
+        return f"[WEB_FETCH_PDF_UNDECODABLE] downloaded {len(data)} bytes but extraction failed: {e}"
 
 
 def _extract_text(html: str, url: str) -> str:

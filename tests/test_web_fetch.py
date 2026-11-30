@@ -59,17 +59,28 @@ class TestWebFetchTool:
         assert result == "key: value\n"
 
     def test_unsupported_content_type(self):
+        """A PDF is no longer silently 'unsupported'.
+
+        Old behaviour (retired 2026-11-30): any application/pdf body was thrown
+        away with WEB_FETCH_UNSUPPORTED, so a document that WAS reachable read as
+        unreachable and the agent fell back to a half-remembered convention.
+        New contract: decode it; if no extractor exists, say the document was
+        fetched but this tool cannot decode it -- never that it is unavailable.
+        """
         tool = WebFetchTool()
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.headers = {"Content-Type": "application/pdf"}
         mock_resp.text = "binary"
         mock_resp.raise_for_status = MagicMock()
+        mock_resp.iter_content = lambda chunk_size=8192: iter([b"%PDF-1.7 not a real pdf"])
 
         with patch("flagscale_agent.react.tools.web_fetch.requests.get", return_value=mock_resp):
             result = tool.execute(url="https://example.com/file.pdf")
-        assert "WEB_FETCH_UNSUPPORTED" in result
-        assert "application/pdf" in result
+        # either it decoded (impossible here) or it reported a DECODER problem
+        assert "WEB_FETCH_PDF_" in result, result
+        assert "unsupported Content-Type" not in result
+        assert "unavailable" not in result.lower() or "not unreachable" in result
 
     def test_network_error_with_proxy_hint(self):
         import requests
