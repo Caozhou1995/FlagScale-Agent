@@ -162,7 +162,9 @@ def test_e8_was_seated_without_raising_the_budget():
     # list). Same ratchet, new number.
     # RULING RECORDED (2026-11-30): 52_800 -> 53_300, USER-AUTHORIZED +200
     # ("给你抬高200预算") to seat the guessed-consumer-ranks-last clause.
-    assert PROMPT_BUDGET == 53_300, (
+    # RULING RECORDED (2026-12-01): 53_300 -> 53_360, USER-AUTHORIZED (+200 cap)
+    # ("如果要抬的话，不得超过200") for the dominance-penalty-must-be-stated rule.
+    assert PROMPT_BUDGET == 53_360, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )

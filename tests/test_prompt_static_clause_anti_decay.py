@@ -160,3 +160,17 @@ def test_static_anchors_the_ledger_to_principle_4():
     """
     assert "resolve it by section 5's underdetermined choices rule" in FLAT
     assert "record the bet in the delivery notes" in FLAT
+
+
+def test_dominance_penalty_must_be_stated_or_observed():
+    """The dominance escape may not be driven by a penalty the agent invents.
+
+    Measured 2026-12-01 (one batch, 8 trials): 5 of 8 died on a single required
+    element. Each of them first stated the field's convention correctly, then
+    re-priced it as "extras are penalized" on the strength of a checker it had
+    only imagined ("a strict exact-match check on the prefix would reject extra
+    bases") and dropped the element. The branch that licenses dropping must
+    therefore name its evidence: a penalty stated in the task text or observed
+    in the bytes.
+    """
+    assert "a penalty the task or bytes show, never one you imagine" in FLAT

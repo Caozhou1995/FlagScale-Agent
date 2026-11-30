@@ -112,7 +112,9 @@ class TestBudget:
         # E8 exit condition (what may take a kept element off the list).
         # 53_300 (2026-11-30): USER-AUTHORIZED +200 ("给你抬高200预算") for the
         # guessed-consumer-ranks-last clause.
-        assert prompt_mod.PROMPT_BUDGET == 53_300
+        # 53_360 (2026-12-01): USER-AUTHORIZED (+200 cap, "不得超过200") for the
+        # dominance-penalty-must-be-stated rule.
+        assert prompt_mod.PROMPT_BUDGET == 53_360
 
     def test_not_over_budget(self):
         assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET

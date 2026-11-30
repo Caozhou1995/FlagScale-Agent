@@ -108,10 +108,12 @@ class TestBudget:
         #   ("给你调高100预算") for the E8 exit condition.
         #   52_800 -> 53_300 (2026-11-30) is USER-AUTHORIZED +200
         #   ("给你抬高200预算") for the guessed-consumer-ranks-last clause.
+        #   53_300 -> 53_360 (2026-12-01) is USER-AUTHORIZED (+200 cap,
+        #   "如果要抬的话，不得超过200") for the dominance-penalty rule.
         # Pinning the number keeps a later edit from quietly raising it again;
         # every future raise must be re-authorized and this line updated with it.
-        assert p.PROMPT_BUDGET == 53_300, (
-            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 53_300")
+        assert p.PROMPT_BUDGET == 53_360, (
+            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 53_360")
 
     def test_e10_cost_is_bounded(self):
         """E10 itself must stay inside the authorized slack (~214 chars). A
