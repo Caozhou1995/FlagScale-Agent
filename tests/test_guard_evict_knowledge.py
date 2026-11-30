@@ -410,6 +410,24 @@ class TestKnowledgeSkillGuardInfoGainInject:
             assert "OFFLINE SOURCE" in msg
             assert "NOT VERIFIED does NOT satisfy this" in msg
 
+    def test_proxy_failure_is_not_evidence_about_the_host(self):
+        """A script that never disabled the env proxy only proves something about
+        the SCRIPT (measured 2026-12: a trial ran its own urllib fetcher through
+        the env proxy, got CONNECT 500, wrote 'The proxy blocks neb.com entirely
+        ... NEB is unreachable via proxy', installed an offline substitute and
+        shipped without the element — while the guard text right above it already
+        carried the working trust_env=False form with its 200 measurement. The
+        wording stated the recipe but never named the attribution error, so the
+        trial's own failed probe outranked it.)"""
+        guard = KnowledgeSkillGuard()
+        verdict = guard.check_post(
+            _make_ctx(tool_name="web_fetch",
+                      tool_result="[WEB_FETCH_PROXY_REFUSED] CONNECT 500"))
+        msg = verdict.message
+        assert "ATTRIBUTION" in msg
+        assert "evidence about YOUR SCRIPT, not about the host" in msg
+        assert "trust_env=False form ONCE" in msg
+
     def test_substitute_must_enumerate_covered_subrequirements(self):
         """A substitute source covers only the SUB-REQUIREMENTS it actually
         states. Measured on the DNA/BsaI task (2026-07, 6 clean trials): every

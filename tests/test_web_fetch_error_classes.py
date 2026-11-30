@@ -35,7 +35,15 @@ def _http_error(code: int) -> requests.HTTPError:
 
 
 def _fetch(tool: WebFetchTool, url: str, exc: Exception) -> str:
-    with patch("requests.get", side_effect=exc):
+    # The tool's bypass path builds its own `requests.Session()` (trust_env=False)
+    # rather than calling `requests.get` a second time, so patching `requests.get`
+    # alone lets the bypass reach the real network and the injected exception is
+    # replaced by whatever the network does. Patch BOTH call sites.
+    session = MagicMock()
+    session.get.side_effect = exc
+    with patch("requests.get", side_effect=exc), patch(
+        "requests.Session", return_value=session
+    ):
         return tool.execute(url=url)
 
 

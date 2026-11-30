@@ -221,7 +221,10 @@ class WebFetchTool(Tool):
                     f"(requests.Session(trust_env=False)) and it failed too, so "
                     f"the proxy is not the only obstacle. `requests.get(url, "
                     f"proxies={{}})` is NOT that test — an empty mapping merges "
-                    f"with the env vars instead of clearing them. "
+                    f"with the env vars instead of clearing them. The urllib "
+                    f"equivalent, `build_opener(ProxyHandler({{}}))`, DOES work "
+                    f"and is what one measured run used to read the full "
+                    f"document. "
                     f"A 5xx is NOT 'network is blocked' and NOT a tool error."
                     + self._note_failure(url)
                 )
@@ -264,7 +267,10 @@ class WebFetchTool(Tool):
                   "too, so the proxy is not the only obstacle — go to a "
                   "different ADDRESS or PROVENANCE for the fact. "
                   "`requests.get(url, proxies={})` is NOT that test: an empty "
-                  "mapping merges with the env vars instead of clearing them."
+                  "mapping merges with the env vars instead of clearing them. "
+                  "The urllib equivalent, `build_opener(ProxyHandler({}))`, "
+                  "DOES work and is what one measured run used to read the "
+                  "full document from a shell."
             )
         except requests.RequestException as e:
             msg = (
