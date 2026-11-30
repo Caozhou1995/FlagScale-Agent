@@ -161,11 +161,8 @@ def test_e8_was_seated_without_raising_the_budget():
     # CATEGORY never keeps a dimension the authority's text carries out of the
     # list). Same ratchet, new number.
     # RULING RECORDED (2026-11-30): 52_800 -> 53_100, USER-AUTHORIZED +200
-    # RULING RECORDED (2026-11-30, later): 53_100 -> 53_196, USER-AUTHORIZED
-    # +200 for the generated-output template clause ("如果要抬的话，不得超过200"):
-    # 85 chars of new clause + the slack the previous ruling left.
     # ("给你抬高200预算") to seat the guessed-consumer-ranks-last clause.
-    assert PROMPT_BUDGET == 53_196, (
+    assert PROMPT_BUDGET == 53_100, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )
