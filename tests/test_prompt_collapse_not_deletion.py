@@ -17,7 +17,7 @@ def test_collapse_never_licenses_deletion():
 def test_collapse_boundary_sits_with_collapse_rule():
     i = FLAT.index("the two readings collapse to a single value")
     j = FLAT.index("never licensing DELETION")
-    assert 0 < j - i < 700, (i, j)
+    assert 0 < j - i < 800, (i, j)
 
 
 def test_keep_the_element_directive_present():

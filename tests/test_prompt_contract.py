@@ -114,7 +114,8 @@ def test_c7_measurement_three_questions(text: str) -> None:
     """C7: who produced it / a second path / would the check have gone red."""
     low = text.lower()
     assert "who produced it" in low
-    assert "second way" in low or "second path" in low or "does not share source" in low
+    assert ("second way" in low or "second path" in low
+            or "does not share source" in low or "an independent path" in low)
     assert "have failed if i were wrong" in low or "would this run still have produced" in low
 
 

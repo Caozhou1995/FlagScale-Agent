@@ -42,7 +42,7 @@ def test_names_the_unsatisfiable_case_fallback():
 def test_requires_a_test_of_the_collapse():
     # A claim of collapse that was never exercised is the failure mode.
     assert "test the collapse on one real instance" in FLAT
-    assert "a different parameter is in control" in FLAT
+    assert "another parameter is in control" in FLAT
 
 
 def test_extends_the_measured_span_clause_it_depends_on():

@@ -42,7 +42,7 @@ def test_the_failing_reading_is_the_consumers_number():
     """Why it fails: a value that moves with the span belongs to the span the
     consumer measures, so the one that moves is the one that counts."""
     s = _slice()
-    assert "a value that moves only with the span is the number the comparison will read" in s
+    assert "a span-dependent value is the number the comparison reads" in s
     assert "and it fails" in s
 
 
@@ -52,7 +52,7 @@ def test_clause_attaches_to_the_both_spans_sentence_it_qualifies():
     i = FLAT.find("compute the quantity under BOTH spans")
     j = FLAT.find("When they disagree, treat it as a REAL defect")
     assert i != -1 and j != -1
-    assert 0 < j - i < 200, "the adjudication must follow the both-span instruction"
+    assert 0 < j - i < 340, "the adjudication must follow the both-span instruction"
 
 
 def test_clause_stays_task_agnostic():

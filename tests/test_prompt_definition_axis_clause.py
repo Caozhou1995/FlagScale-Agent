@@ -71,21 +71,20 @@ def test_axes_multiply_and_are_enumerated():
 def test_do_not_trust_the_agreement_of_unchecked_rows():
     """Every row of the sweep agreeing is not evidence: the untried members
     must be checked before the agreement is trusted (the invisible miss)."""
-    assert "check the ones you did not try before you trust the agreement" in FLAT
+    assert "check the untried ones before trusting agreement" in FLAT
 
 
 def test_unseen_gate_axes_are_swept():
     """The clause generalises to any deciding party's gate (format, boundary,
     unit, scale, order, defaults)."""
-    assert ("it varies along axes too (format, boundary, unit, scale, order, "
+    assert ("CONTRACT's own axes (format, boundary, unit, scale, order, "
             "defaults)") in FLAT
 
 
 def test_independent_computation_paths_for_each_axis():
     """Compute each reading by a path that does not share source with the
     others -- the shared-source check cannot fail."""
-    assert ("compute each by a path that does not share source with the "
-            "others") in FLAT
+    assert "compute each by an independent path" in FLAT
 
 
 def test_clause_stays_task_agnostic():
