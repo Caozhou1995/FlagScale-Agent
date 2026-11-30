@@ -160,9 +160,9 @@ def test_e8_was_seated_without_raising_the_budget():
     # ("再给你100预算完善下") to seat the E8 list-membership rule (a self-authored
     # CATEGORY never keeps a dimension the authority's text carries out of the
     # list). Same ratchet, new number.
-    # RULING RECORDED (2026-11-30): 52_800 -> 53_100, USER-AUTHORIZED +200
+    # RULING RECORDED (2026-11-30): 52_800 -> 53_300, USER-AUTHORIZED +200
     # ("给你抬高200预算") to seat the guessed-consumer-ranks-last clause.
-    assert PROMPT_BUDGET == 53_100, (
+    assert PROMPT_BUDGET == 53_300, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )

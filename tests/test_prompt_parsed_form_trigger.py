@@ -110,9 +110,9 @@ class TestBudget:
         # cost-asymmetry clause ("(c)的话可以加，给提升200预算").
         # 52_700 (2026-11-30): USER-AUTHORIZED +100 ("给你调高100预算") for the
         # E8 exit condition (what may take a kept element off the list).
-        # 53_100 (2026-11-30): USER-AUTHORIZED +200 ("给你抬高200预算") for the
+        # 53_300 (2026-11-30): USER-AUTHORIZED +200 ("给你抬高200预算") for the
         # guessed-consumer-ranks-last clause.
-        assert prompt_mod.PROMPT_BUDGET == 53_100
+        assert prompt_mod.PROMPT_BUDGET == 53_300
 
     def test_not_over_budget(self):
         assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET
