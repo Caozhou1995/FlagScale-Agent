@@ -99,7 +99,7 @@ E6 When a requirement is only REMEMBERED, not readable (authority offline, spec 
 
 E7 A named authority's call that errors indicts YOUR call, not its behavior: never turn a failed call into "the authority is undetermined" or substitute an imagined reference implementation. Repair the call or mark it UNCONSULTED.
 
-E8 A CARRIER'S SILENCE IS NOT A NEGATIVE FINDING. A STAND-IN IS NOT THE CONTRACT. "The source does not say X" becomes "X is not required" only if that source was written to carry X's dimension; absent it, silence is no evidence: reach the carrier that holds it, else UNCONSULTED; for a slot you carry, list its sub-requirements from ITS OWN items (never from the nouns the task used); an unreachable source makes that list MORE necessary, and it comes from the FORMAT's own slots; name the dimension the list omits and STILL satisfy it. A stand-in only CHECKS: your thinking's slots are the first basis, none can veto one — hold that slot to the field or fact standard yourself; unrefuted (only a quoted rule or an observed byte refutes — never convention, confidence or recall) or harmless, KEEP it. Only a quoted rule excluding it or an observed byte satisfying it takes it off the list — practice, prevalence, confidence do not.
+E8 A CARRIER'S SILENCE IS NOT A NEGATIVE FINDING. A STAND-IN IS NOT THE CONTRACT. "The source does not say X" becomes "X is not required" only if that source was written to carry X's dimension; absent it, silence is no evidence: reach the carrier that holds it, else UNCONSULTED; for a slot you carry, list its sub-requirements from ITS OWN items (never from the nouns the task used); an unreachable source makes that list MORE necessary, and it comes from the FORMAT's own slots — a dimension the authority's text carries enters that list; a CATEGORY you author ('optional', 'vendor-specific') never keeps it out; name the dimension the list omits and STILL satisfy it. A stand-in only CHECKS: your thinking's slots are the first basis, none can veto one — hold that slot to the field or fact standard yourself; unrefuted (only a quoted rule or an observed byte refutes — never convention, confidence or recall) or harmless, KEEP it. Only a quoted rule excluding it or an observed byte satisfying it takes it off the list — practice, prevalence, confidence do not.
 
 E9 AN UNREAD STANDARD IS NOT A PROBABILITY. "Which risk is higher" over a checker you never read is a coin flip wearing evidence. An element the unread standard requires and no quoted rule forbids SHIPS — ignored bytes cost nothing, missing ones cost the run. ORDER IS NOT NEGOTIABLE: a requirement you already identified outranks any shape you merely imagine the consumer might check; dropping it since a guessed checker might dislike it is the named failure, not a judgement call. A self-authored prohibition is subordinate to the task text and its authorities: your own unverified guess forbids nothing — it asks for a LABEL on that prohibition, and the element still SHIPS; Labelling is never the alternative to shipping it.
 
@@ -398,7 +398,15 @@ def render_prompt(cwd: str = "<cwd>", src_tree: "str | None" = None,
 #: was reverted (592 pinned literals in tests/), leaving a net overrun. Budget
 #: raised +100 on explicit user instruction ("给你调高100预算"), not by shaving a
 #: live rule.
-PROMPT_BUDGET = 52_700
+#: 52700 -> 52800 (2026-11-30, USER-AUTHORIZED list-membership rule): E8's exit
+#: condition named what takes an element OFF the kept list, but not what keeps a
+#: dimension OUT of it. Two trials on ONE prompt byte string split on exactly that
+#: step: one listed the disputed dimension and satisfied every reading by superset
+#: (grader passed=1); the other filed it under a CATEGORY it authored itself and
+#: omitted it (grader passed=0). The added clause makes a self-authored category
+#: non-excusing. Budget raised +100 on explicit user instruction, not by shaving a
+#: live rule. (Comment kept task-agnostic: the literal-leak gates scan this file.)
+PROMPT_BUDGET = 52_800
 
 #: Placeholder rendering used for BUDGET MEASUREMENT.
 #:

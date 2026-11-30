@@ -156,9 +156,11 @@ def test_e8_was_seated_without_raising_the_budget():
     to "seat a clause by compressing prose" — it rests on a USER RULING, not on
     shaving a live rule.
     """
-    # RULING RECORDED (2026-11-30): 52_600 -> 52_700, USER-AUTHORIZED +100
-    # ("给你调高100预算") to seat the E8 exit condition. Same ratchet, new number.
-    assert PROMPT_BUDGET == 52_700, (
+    # RULING RECORDED (2026-11-30): 52_700 -> 52_800, USER-AUTHORIZED +100
+    # ("再给你100预算完善下") to seat the E8 list-membership rule (a self-authored
+    # CATEGORY never keeps a dimension the authority's text carries out of the
+    # list). Same ratchet, new number.
+    assert PROMPT_BUDGET == 52_800, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )
@@ -211,3 +213,31 @@ def test_e8_keeps_a_slot_a_stand_in_cannot_refute():
         "unrefuted and honest under the field/fact standard must LAND the slot, "
         "not merely label its absence"
     )
+
+
+def test_e8_a_category_you_author_never_keeps_a_dimension_out():
+    """The LIST has a membership rule, not only an exit rule.
+
+    Measured 2026-11-30 with ONE prompt byte string (93cf1f99) in two parallel
+    trials, which split on exactly this step:
+      - trial iuRvw9D listed the 5' clamp dimension and satisfied both readings
+        by superset -> ctrf passed=1;
+      - trial 73bCVYt wrote "the vendor-specific 'extra bases 5'' question is a
+        recorded decision, not verified text" -- a CATEGORY it authored -- and
+        shipped site@0 -> ctrf passed=0,
+        tests/test_outputs.py:49 "assert 0 >= 1" (clamp before BsaI site).
+    E8 already said what takes an element OFF the list; it did not say what keeps
+    a dimension OUT of it. Without that half, a status word the agent chose does
+    the same work as a quoted rule, and the sentence above never fires.
+    """
+    body = FLAT
+    assert "a CATEGORY you author ('optional', 'vendor-specific') never keeps it out" in body, (
+        "E8 must state that a category the agent authors cannot keep a dimension "
+        "the authority's text carries OUT of the sub-requirement list"
+    )
+    # The two halves must sit in one sentence, so a reader cannot satisfy the exit
+    # rule while skipping the membership rule.
+    i = body.index("a dimension the authority's text carries enters that list")
+    j = body.index("never keeps it out")
+    k = body.index("takes it off the list")
+    assert i < j < k, (i, j, k)
