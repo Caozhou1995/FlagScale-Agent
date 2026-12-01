@@ -248,7 +248,7 @@ class ReviewerFeedbackGuard(Guard):
 
         The old contract demanded the reason cite a reviewer task_id AND the
         adjudication to persist successfully before release — measured on the
-        dna-assembly line this cost the parent three blocked completion turns
+        one graded line this cost the parent three blocked completion turns
         even though its reason was substantively correct each time. The gate's
         purpose (the parent must ENGAGE the reviewer at least once) is met by
         any non-trivial reply: the reply itself is the engagement, and the

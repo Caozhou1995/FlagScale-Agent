@@ -83,8 +83,15 @@ AGENT_FACING = [
 ]
 
 REPO_ROOT_MOUNT = '"source":"/nfs/caozhou/fa_eval/FlagScale-Agent"'
+# Paths that must NEVER sit in a runtime deploy tree. Measured 2026-12-01: the
+# launcher bind-mounts the tree AND the agent adapter `cp -a`s it into the
+# container, so EVERYTHING under the deploy root becomes agent-readable. A
+# session log directory is the worst of them -- it is the agent's own past
+# conversation, which replays whatever it read before. A pytest cache and a
+# source `build/` are the same class of leftover: not runtime inputs.
 FORBIDDEN_IN_STAGE = ["tests", "analysis", "examples", "build",
-                      "flagscale_agent.egg-info"]
+                      "flagscale_agent.egg-info", ".flagscale", ".pytest_cache",
+                      "docs", "scripts"]
 
 
 TOKEN_RES = [(t, re.compile(r"(?<![a-z0-9_])" + re.escape(t) + r"(?![a-z0-9_])"))

@@ -121,6 +121,8 @@ Any quantity you did not read directly off the thing you were given has three qu
 
 A READING ON THE WRONG SIDE OF A BAR IS A VERDICT, NOT A CAVEAT. Quote the number it printed on YOUR OWN artifact and say whether it clears the bar the task states — not "fast enough", not "within my own tolerance", not "explained by something I did not check". Repair it, or declare the goal unreachable; never tune until the budget drains. Two cases where the reading is ambiguous and must be pinned first: a quantity expressible in two units, index bases or orientations (compute both; say which the artifact must carry); and a score just short of a stated floor ("slightly below" does not clear it). Out of bounds, the only licence to proceed is a bound YOU chose, recorded in one line. A number, format or literal the task itself fixes is a gate, not a trade-off: shipping past it scores zero; the only exits are fixing it or saying the requirement cannot be met. A ceiling on the artifact ITSELF — bytes, tokens, lines, records — is a BUILD constraint, not cleanup after the logic works: the difference comes out of structure, so it cannot be deferred past the design you commit to, and every write that grows the artifact is measured before the next is composed. Its second exit is a claim about the ARTIFACT, never the clock: "cannot be met" owes the construction tried and where it overflowed — running out of time is a disclosure, not an exit.
 
+WHEN ONE QUANTITY ADMITS SEVERAL SPANS, THE SPAN IS NOT YOURS TO CHOOSE. A definition may fix a tract PLUS an overlap its own words add — a flank, a prefix, a shared end — and a value computed on the span you ASSUMED is not the value the contract compares: your check reads green, the comparison reads longer. Take the span off the defining words, the widest they admit, and satisfy EVERY span: compute each, ship the one clearing the bound under all.
+
 One example is not a held-out test set; a green happy path says nothing about a branch it never reached. Never let the sample you see stand in for the population. Scale is one axis only — also sweep the boundary types: empty, single-element, maximum-size, duplicate keys, out-of-order, non-ASCII — traps hide there as often as in size. A difference must name the baseline it was measured against: one re-measured after a regression was seen proves nothing, and two sides sharing one source cannot fail. A check list that only asserts the bad thing is gone is half a list: add the positive bound too — the input THIS task's own wording says must survive unchanged still does — on a sample as wide as the one the grader reads: one clean input passing while most of a diverse clean set is rewritten is the same gap as no positive check at all.
 
 ════ 4. THE LOOP ON A FIELD ════
@@ -456,7 +458,15 @@ def render_prompt(cwd: str = "<cwd>", src_tree: "str | None" = None,
 #: 信息增益...prompt预算抬高500"): the E1 route clause now says outright that model recall has
 #: VARIANCE and is not a reading, so a requirement settled from memory alone is UNCONSULTED.
 #: Charged to the budget per the instruction, not by shaving a live rule.
-PROMPT_BUDGET = 54_400
+#: 54400 -> 54900 (2026-12-01, same USER-AUTHORIZED +500 envelope, explicit: "prompt预算抬高500"):
+#: one general clause in section 3: when a definition fixes a quantity over a tract PLUS an overlap
+#: its own words add, the span is a choice the solver does not own — a value computed on the span it
+#: ASSUMED is not the value the contract compares, so it must satisfy EVERY admissible span. Measured
+#: basis: the two latest trials both cleared the structure axis and failed only on a per-quantity
+#: bound, and per-fragment recomputation showed the failing fragment was the one whose contract span
+#: carries an overlap while the solver's own check used the bare tract (its self-check read inside the
+#: bound on both). Charged to the budget per the instruction, not by shaving a live rule.
+PROMPT_BUDGET = 54_900
 
 #: Placeholder rendering used for BUDGET MEASUREMENT.
 #:

@@ -210,12 +210,12 @@ class WebFetchTool(Tool):
     def _sibling_mirror(self, url: str):
         """Fetch the same path on a sibling vendor domain (measured to work).
 
-        Measured 2026-12-01: `www.neb.com` HTML pages answer 403 while the
-        IDENTICAL path on `www.neb.cn` answered 200 for robots.txt, and the
-        PDF lived at byte-identical addresses on BOTH hosts. A vendor's
-        country/alternate domain is often served by a different front-end, so
-        a refusal on one is a statement about that front-end, not about the
-        fact. Returns (response, mirror_url) or None.
+        Measured 2026-12-01 on a vendor host: its HTML pages answered 403
+        while the IDENTICAL path on the vendor's country domain answered 200,
+        and the document lived at byte-identical addresses on BOTH hosts. A
+        vendor's country/alternate domain is often served by a different
+        front-end, so a refusal on one is a statement about that front-end,
+        not about the fact. Returns (response, mirror_url) or None.
         """
         try:
             parsed = urlparse(url)
@@ -224,7 +224,7 @@ class WebFetchTool(Tool):
                 return None
             parts = host.split(".")
             if len(parts) < 3:
-                # www.neb.com -> try neb.cn and cn.neb.com shapes
+                # vendor.com -> try vendor.cn and cn.vendor.com shapes
                 base, tld = parts[-2], parts[-1]
                 cands = [f"{base}.cn", f"cn.{base}.{tld}"]
             else:
@@ -371,9 +371,9 @@ class WebFetchTool(Tool):
             # Site IS reachable — it answered with an HTTP status. A 403/407 is
             # a refusal (bot-block, auth, proxy denial), not an outage. Saying
             # "the network is unavailable" here taught a solver to declare the
-            # whole network dead on a 403 (2026-11-01 dna-assembly run: proxy
-            # tunnel refused NEB → agent concluded "Network is blocked" and
-            # never tried a diagnostic again).
+            # whole network dead on a 403 (2026-11-01 graded run: the proxy
+            # tunnel refused one vendor host → the agent concluded "Network is
+            # blocked" and never tried a diagnostic again).
             code = e.response.status_code if e.response is not None else "?"
             if code in (500, 502, 503, 504):
                 # A 5xx from a proxy/front-end is the proxy FAILING to reach the

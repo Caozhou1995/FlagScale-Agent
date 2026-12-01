@@ -458,8 +458,8 @@ class AgentKernel:
                 # reasoning on record scores zero no matter how good the
                 # reasoning was.
                 #
-                # Stream-boundary arithmetic (measured, dna-assembly trial
-                # srrzyo4 2026-10-31): the arm point is checked HERE, at the
+                # Stream-boundary arithmetic (measured on a long graded run,
+                # 2026-10-31): the arm point is checked HERE, at the
                 # top of the loop, but the 85% crossing usually happens while
                 # a thinking stream is ALREADY in flight — that stream is
                 # unforced and only ends when its own in-stream wall

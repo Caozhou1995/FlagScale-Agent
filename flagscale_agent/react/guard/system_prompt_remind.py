@@ -401,8 +401,8 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
                      blob, re.I)
     )
 
-    # ABSENCE-AS-EVIDENCE sub-slot (2026-11-16, fourth axis, after mteb-retrieve
-    # shipped the wrong document while its own note had already computed the
+    # ABSENCE-AS-EVIDENCE sub-slot (2026-11-16, fourth axis, after one graded
+    # task shipped the wrong document while its own note had already computed the
     # rival reading).
     # Measured: the statement names a component whose behaviour is supplied by a
     # registry shipped with the named library -- the reference invocation passes

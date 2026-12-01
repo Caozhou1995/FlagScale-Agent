@@ -100,9 +100,10 @@ class ThinkingSearchTool(Tool):
         "Examples:\n"
         "- thinking_search(query='5000 bytes limit') → which reasoning block "
         "stated that constraint\n"
-        "- thinking_search(query='BsaI clamp', mode='entry', entry=1) → the full "
-        "block, uncut\n"
-        "- thinking_search(query='primer') → earliest matching window"
+        "- thinking_search(query='<a phrase from the clause you cite>', "
+        "mode='entry', entry=1) → the full block, uncut\n"
+        "- thinking_search(query='<one distinctive noun>') → earliest matching "
+        "window"
     )
     parameters = {
         "type": "object",

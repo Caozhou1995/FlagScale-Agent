@@ -2116,7 +2116,7 @@ class WorkerAgent:
         #
         # WHY THE SYSTEM PROMPT AND NOT A USER TURN. The old design injected the
         # twelve-viewpoint readings as pinned user turns. Measured on
-        # dna-assembly job 2026-11-17__20-50-10, those blocks were delivered and
+        # one long graded run, 2026-11-17, those blocks were delivered and
         # NEVER opened — zero of the 4,008 reading-unique eight-word sequences
         # appeared anywhere in the assistant output. A user turn early in a long
         # run scrolls out of attention; the system prompt is in front of the

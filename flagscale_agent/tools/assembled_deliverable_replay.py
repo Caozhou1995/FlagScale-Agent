@@ -136,19 +136,20 @@ def main(argv=None) -> int:
         print(f"FAIL: deliverable has {len(pieces)} sequence(s); two flanks are required")
         print("VERDICT: FAIL")
         return 1
-    # Which piece is the reverse flank is NOT safely inferable from a name:
-    # "primer_pair_1_forward" contains an 'r' (in "primer"), so a substring test
-    # for 'r' selects the forward piece and the assembly then cannot contain the
-    # insert. A wrong assignment here reports FAIL for a correct deliverable.
+    # Which piece is the reverse flank is NOT safely inferable from a name: a
+    # naive substring test for 'r' fires inside an ordinary WORD of the forward
+    # piece's own name, so the forward piece gets selected as the reverse one and
+    # the assembly then cannot contain the inserted region. A wrong assignment
+    # here reports FAIL for a correct deliverable.
     # So do not guess: evaluate every assignment of the two pieces and keep the
     # one that actually assembles. Names are used only to ORDER the attempts.
     def _assignments():
         named_rev, named_fwd = None, None
         for n, seq in pieces:
             low = n.lower()
-            if named_rev is None and any(t in low for t in ("reverse", "rev_", "_rev", "r_primer")):
+            if named_rev is None and any(t in low for t in ("reverse", "rev_", "_rev", "r_")):
                 named_rev = seq
-            if named_fwd is None and any(t in low for t in ("forward", "fwd", "_for", "f_primer")):
+            if named_fwd is None and any(t in low for t in ("forward", "fwd", "_for", "f_")):
                 named_fwd = seq
         seen = []
         if named_fwd is not None and named_rev is not None:

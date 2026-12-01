@@ -16,7 +16,7 @@ Anti-pattern (requested by the user, backed by measured traces): a reasoning
 block contains the word "Actually", which almost always marks the agent
 abandoning or flipping a conclusion it had just reached. Some of those turns
 are genuine corrections; some are the agent talking itself OUT of a correct
-conclusion and into a wrong one. In the dna-assembly traces the exact turning
+conclusion and into a wrong one. In the graded traces the exact turning
 points where a correct sub-requirement was dropped read as e.g.
 
     "Actually, the task doesn't require it. I'll keep it simple."
