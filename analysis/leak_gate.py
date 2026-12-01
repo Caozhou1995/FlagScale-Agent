@@ -175,7 +175,20 @@ def check_stage(stage: pathlib.Path) -> list[str]:
     if stage.is_dir():
         leaks = 0
         for p in stage.rglob("*"):
-            if p.suffix not in {".py", ".md", ".toml", ".txt"} or not p.is_file():
+            if not p.is_file():
+                continue
+            if p.suffix == ".pyc":
+                # A stale bytecode cache is a LEAK CHANNEL, measured 2026-12-01:
+                # the deploy tree was pruned of its source comments but its
+                # __pycache__ still held the OLD docstrings, and `cp -a` carried
+                # them into the container. co_consts is where a docstring lives,
+                # so read the code object's strings rather than the raw bytes.
+                if _pyc_tokens(p):
+                    leaks += 1
+                    fails.append(f"(b) staging bytecode cache carries a task token: "
+                                 f"{p} {sorted(set(_pyc_tokens(p)))}")
+                continue
+            if p.suffix not in {".py", ".md", ".toml", ".txt"}:
                 continue
             hits = [t for ln in read(p).splitlines() for t in hit_tokens(ln)]
             if hits:
@@ -183,6 +196,36 @@ def check_stage(stage: pathlib.Path) -> list[str]:
                 fails.append(f"(b) staging file carries a task token: {p} {sorted(set(hits))}")
         print(f"    staging scanned, files with task tokens: {leaks}")
     return fails
+
+
+def _pyc_tokens(p: pathlib.Path) -> list[str]:
+    """Task tokens present in a compiled module's CONSTANTS (docstrings included)."""
+    try:
+        import marshal
+        blob = p.read_bytes()
+        # PEP 552 header is 16 bytes for 3.7+; tolerate a bare marshal dump too.
+        code = None
+        for skip in (16, 12, 8):
+            try:
+                code = marshal.loads(blob[skip:])
+                break
+            except Exception:
+                continue
+        if code is None:
+            return []
+        out, stack = set(), [code]
+        while stack:
+            c = stack.pop()
+            for const in getattr(c, "co_consts", ()):
+                if isinstance(const, str):
+                    for t, rx in TOKEN_RES:
+                        if rx.search(const.lower()):
+                            out.add(t)
+                elif hasattr(const, "co_consts"):
+                    stack.append(const)
+        return sorted(out)
+    except Exception:
+        return []
 
 
 def main() -> int:
