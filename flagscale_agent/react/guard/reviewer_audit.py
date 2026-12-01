@@ -79,7 +79,7 @@ SNAPSHOT_FILENAME = "transcript.jsonl"
 SNAPSHOT_MAX_BYTES = 90_000
 FINDINGS_FILENAME = "findings.md"
 # cap on rendered blocked-call rows. A run can accumulate hundreds
-# of blocks (measured: 200 rows -> 67 KB on their own), and the snapshot's byte
+# of blocks (200 rows alone reach ~67 KB), and the snapshot's byte
 # cap exists precisely so an auditor reads intent+outcome rather than a flood.
 # The overflow is reported as a count, so nothing is silently lost.
 _BLOCKED_MAX_ROWS = 20
@@ -330,11 +330,11 @@ class ReviewerAuditGuard(Guard):
             buf.append({"i": len(buf), "role": role, "content": content})
         # record calls a guard PREVENTED, as their own rows. An
         # auditor reading only message history cannot tell "the agent never tried
-        # to measure X" from "the agent tried and a guard stopped it" — Audit #83
-        # concluded an entire finding from exactly that ambiguity. These rows are
+        # to measure X" from "the agent tried and a guard stopped it" — the
+        # message history alone cannot tell them apart. These rows are
         # marked `blocked` so they are never mistaken for executed tool calls.
         # BOUNDED like every other row: a run can accumulate hundreds of blocks
-        # (measured 200 -> 67 KB), and the snapshot's whole point is that an
+        # (200 rows reach ~67 KB), and the snapshot's whole point is that an
         # auditor gets intent+outcome under a byte cap, not a flood.
         blocked = list(getattr(ctx, "blocked_tool_calls", None) or ())
         for b in blocked[:_BLOCKED_MAX_ROWS]:
@@ -451,9 +451,9 @@ class ReviewerAuditGuard(Guard):
         if text.startswith("ERROR"):
             return
         new_id = review_id or "auditor"
-        # this used to write `state.get("snapshot_records")` —
-        # reading the field it was about to write, so it round-tripped null
-        # forever (production seq=7 still null). The dispatch must record the
+        # Recording the snapshot's own record count by reading
+        # `state.get("snapshot_records")` would read the field it was about to
+        # write, so it round-trips null forever. The dispatch must record the
         # size of the transcript the reviewer was handed, otherwise neither the
         # reviewer nor a later audit can reconcile how much it actually saw —
         # index shifts in a bounded snapshot stay invisible.
@@ -671,8 +671,8 @@ def make_spawn_fn(session_dir_fn=None, agent_bin: str | None = None):
         except Exception as e:
             return f"ERROR: cannot create reviewer session dir: {e}"
         # Single-instance: a live reviewer from a previous audit still holds
-        # this session dir (measured: a second dispatch flock-fought the first
-        # in acquire_session_lock and both stalls). If the pid recorded on the
+        # this session dir (a second dispatch flock-fights the first in
+        # acquire_session_lock and both stall). If the pid recorded on the
         # last dispatch is alive, SKIP — the running reviewer already covers
         # the ongoing audit, and its findings will surface via check_pre.
         # Liveness = readable NON-EMPTY /proc/<pid>/cmdline: a reaped or

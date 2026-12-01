@@ -110,14 +110,14 @@ class TimeBudgetGuard(Guard):
     # A turn dies with the budget, not with a percentage: what matters is how
     # many more ACTIONS fit. This is the number of remaining action-rounds the
     # critical gate reserves before it refuses to spend one on an observation.
-    # 6 rounds is the measured minimum for a real wrap-up (read the delivery path,
-    # write the crude answer, run it, record the result, report) at the observed
+    # 6 rounds is the minimum for a real wrap-up (read the delivery path, write
+    # the crude answer, run it, record the result, report) at the observed
     # per-call latency of this harness.
     _CRITICAL_ROUNDS = 6
 
     # Fallback when the wall reports no per-call latency (a stats_fn that only
     # knows elapsed/budget): fall back to the fraction of budget at which the
-    # measured runs still had those rounds left.
+    # observed runs still had those rounds left.
     _CRITICAL_PCT_FALLBACK = 85.0
 
     def __init__(self, stats_fn):
@@ -203,9 +203,9 @@ class TimeBudgetGuard(Guard):
         # not be starved by it. Fires once per turn, the first time a tool call
         # arrives after 10% has been consumed. Block, not inject, on purpose:
         # an inject at this rung is read as pacing chatter and skipped in the
-        # same breath as the 25% nudge (measured on write-compressor: the 25%
-        # advisory and the 10% advisory were consumed back-to-back with no
-        # change in behaviour). A block costs one response, and that response
+        # same breath as the 25% nudge (the 25% and 10% advisories were consumed
+        # back-to-back with no change in behaviour). A block costs one response,
+        # and that response
         # is exactly the method-choice answer this gate exists to force.
         #
         # Any override_reason releases it — the prose is the forcing function,
@@ -231,14 +231,14 @@ class TimeBudgetGuard(Guard):
             )
 
         # When does the turn actually run out of ACTION rounds? A percentage is a
-        # proxy that assumes a fixed cost per round; the measured harness varies
+        # proxy that assumes a fixed cost per round; the harness varies
         # from 3s to 174s a call, and 10% of an 1800s wall is ~2 rounds — too few
-        # to write, run and report a deliverable (observed: a task scored 1 with no
-        # gate and 0 with it). Derive the trigger from ROUNDS: arm once the
+        # to write, run and report a deliverable (a task succeeds without the gate
+        # and fails with it). Derive the trigger from ROUNDS: arm once the
         # remaining wall cannot cover _CRITICAL_ROUNDS more actions at THIS turn's
-        # own measured cost per action (elapsed / rounds). No history yet (rounds==0)
-        # -> fall back to the fraction of budget at which measured runs still had
-        # those rounds left.
+        # own observed cost per action (elapsed / rounds). No history yet (rounds==0)
+        # -> fall back to the fraction of budget at which observed runs still
+        # had those rounds left.
         if budget > 0 and rounds >= 3:
             per_round = float(stats.get("elapsed", 0.0) or 0.0) / rounds
             critical = per_round > 0 and remaining <= per_round * self._CRITICAL_ROUNDS
@@ -253,11 +253,11 @@ class TimeBudgetGuard(Guard):
         # criterion is meant to catch, but a >=80 floor would stay silent).
         if critical and pct < 100 and 90 not in self._fired:
             # A gate whose only lever is "spend a round asking permission" must not
-            # collect that round from the very call it is asking for. Measured
-            # failure: at 91% with ~1m16s left (~2 calls) the gate blocked the
-            # `write_file` that WAS the deliverable; the agent then spent both
-            # remaining rounds satisfying the override prose and had no time left
-            # to run it — a task that scored 1 without the gate scored 0 with it.
+            # collect that round from the very call it is asking for. Failure
+            # form: at 91% with ~1m16s left (~2 calls) the gate blocks the
+            # `write_file` that IS the deliverable; the agent then spends both
+            # remaining rounds satisfying the override prose and has no time left
+            # to run it — a task that succeeds without the gate fails with it.
             # The gate's subject is UNPRODUCTIVE time use, so it may only stop an
             # OBSERVATION round (read_file / grep / plan_status / memory_*), never a
             # production round (write_file / edit_file / shell), which is the
@@ -331,8 +331,8 @@ class TimeBudgetGuard(Guard):
         if not ctx.tool_name:
             return None
 
-        # Audit reviewers are exempt from pacing ceremony. Measured root cause
-        # (kv-store-grpc, 2026-10-30): a reviewer subprocess inherits the full
+        # Audit reviewers are exempt from pacing ceremony. Root cause: a
+        # reviewer subprocess inherits the full
         # harness prompt, so this guard fires its 65%/78%/86%/91% ritual nudges
         # at it — four long checkpoint messages that consumed the reviewer's
         # usable rounds before it ever reached the findings write (its log

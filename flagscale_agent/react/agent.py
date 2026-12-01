@@ -228,8 +228,8 @@ def _run_single_shot_append_nudge(query, worker=False, resume=False):
     Only headless user-task runs get the nudge: worker contracts and parent
     resume messages are parent-authored text and must never be rewritten.
     Idempotent — a query already carrying the nudge is returned unchanged.
-    [DISABLED 2026-11-01 per user ruling: single_shot 自动 append 多agent nudge 暂停]
     """
+    # [DISABLED]
     # if worker or resume or not query:
     #     return query
     # # Audit reviewers are parent-launched read-only auditors: the nudge tells
@@ -457,10 +457,9 @@ class WorkerAgent:
         # NetworkProbePhase (lightweight probe before the 1st heavy net op,
         # single-shot only) → ResearchPhase (one research pass before real work,
         # single-shot only). Replaces the standalone BackupGuard.
-        # DISABLED (user directive 2026-11-01, fast-iteration mode): the ordered
-        # startup pipeline (backup/probe/research) gates the first shell call and
-        # costs a full turn per phase without measurably improving outcomes in
-        # recent trials. Comment out to re-enable; nothing else depends on it.
+        # DISABLED: the ordered startup pipeline (backup/probe/research) gates the
+        # first shell call and costs a full turn per phase without measurably
+        # improving outcomes. Comment out to re-enable; nothing else depends on it.
         # from flagscale_agent.react.guard.startup import StartupGuard
         # self._startup_guard = StartupGuard()
         # guard_registry.register(self._startup_guard)
@@ -474,10 +473,10 @@ class WorkerAgent:
         from flagscale_agent.react.guard.net_awareness import NetAwarenessGuard
         guard_registry.register(NetAwarenessGuard())
         # EnvProbeGuard: inject-only advisory the FIRST time a tool result shows
-        # a missing module (ModuleNotFoundError / No module named). The measured
-        # failure it exists for: an agent probed ONE interpreter, concluded "this
-        # container has no torch", skipped runtime verification, and shipped code
-        # that crashed on a defect one real run would have caught. The trigger is
+        # a missing module (ModuleNotFoundError / No module named). The failure it
+        # exists for: an agent probes ONE interpreter, concludes "this container
+        # has no torch", skips runtime verification, and ships code that crashes
+        # on a defect one real run would have caught. The trigger is
         # the real result (kernel passes tool_result), never a guess at the
         # command's shape. Never blocks; fires once per session.
         from flagscale_agent.react.guard.env_probe import EnvProbeGuard
@@ -527,16 +526,15 @@ class WorkerAgent:
         # iteration via len(ctx.messages) dedup.
         from flagscale_agent.react.guard.actually_recheck import ActuallyRecheckGuard
         guard_registry.register(ActuallyRecheckGuard())
-        # FirstArtifactGuard: REMOVED 2026-10-31 (operator directive).
-        # Reason: the guard's judgement source is a delivery path it INFERS by
-        # parsing the task text, so its block message is wrong whenever the
-        # inference is wrong or absent (measured this session: it fired on a
-        # grading path inherited from a plan TEMPLATE — a literal
-        # '<batch>/<task>__*' glob — while the real task was an analysis with no
-        # such path). Operator principle: a harness mechanism that is complex
-        # AND easy to get wrong should be deleted, not patched. The failure mode
-        # it targeted (reasoning with no artifact write) is better served by the
-        # prompt-level delivery doctrine than by a text-inference gate.
+        # FirstArtifactGuard: REMOVED. The guard's judgement source is a
+        # delivery path it INFERS by parsing the task text, so its block message
+        # is wrong whenever the inference is wrong or absent — e.g. it fires on a
+        # grading path inherited from a plan TEMPLATE (a literal
+        # '<batch>/<task>__*' glob) while the real task is an analysis with no
+        # such path. A harness mechanism that is complex AND easy to get wrong
+        # should be deleted, not patched. The failure mode it targeted (reasoning
+        # with no artifact write) is better served by the prompt-level delivery
+        # doctrine than by a text-inference gate.
 
         # Reliability guards (P7)
 
@@ -581,23 +579,19 @@ class WorkerAgent:
         # self-kill or an overbroad rm destroys verified state while the
         # agent's belief in it survives. Never
         # blocks.
-        # DISABLED 2026-11-05: self-exciting inject loop, measured on
-        # torch-pipeline-parallelism__wLEAhxH. Its _DESTRUCTIVE_RE matches the
+        # DISABLED: self-exciting inject loop. Its _DESTRUCTIVE_RE matches the
         # harmless `rm -rf __pycache__` that the agent appends to every
         # self-check command, so each injection ("re-verify survival NOW:
-        # ls -la ...") was answered by a command that ALSO contained
-        # `rm -rf __pycache__` -> re-armed forever. Trajectory: 9 injections,
-        # 7x "I'm stuck in a loop of re-verifying. The deliverable is banked.",
-        # 18x the same `ls -la ... && md5sum ... && rm -rf __pycache__`, and
-        # TASK_COMPLETE=0 with the verifier never even starting (vf=0). The
-        # loop, not the agent's choice, was what kept the Turn from ending.
+        # ls -la ...") is answered by a command that ALSO contains
+        # `rm -rf __pycache__` -> re-armed forever. The loop, not the agent's
+        # choice, is what keeps the Turn from ending.
         # guard_registry.register(DeliverableSurvivalGuard())
         # NOTE: CompletionArtifactGate was REMOVED after measurement. It tried to
         # enumerate task-named "artifact" paths by regex over the task statement
         # and block [TASK_COMPLETE] until each was observed. Two independent
         # reviews killed it: (1) its extractor could not separate INPUT paths
-        # from OUTPUT paths deterministically, so the coverage number was
-        # measured on a neighbouring construction; (2) a tool result reading
+        # from OUTPUT paths deterministically, so its coverage number described
+        # a construction next to the real one; (2) a tool result reading
         # "No such file or directory" counted as an observation, so the gate
         # discharged itself on exactly the failure it existed to catch. A regex
         # over natural language cannot enumerate what a task wants produced —
@@ -616,8 +610,8 @@ class WorkerAgent:
         # (2) did you actually get it right, (3) does what you think match what
         # you did. Pointer-only, never a paraphrase of the doctrine.
         # Never blocks anything except the first submission of a declaration.
-        # [RE-ENABLED 2026-11-01 per user ruling: 三部分科学自省 beat 开启]
-        # [DISABLED 2026-11-18 per user ruling: 目前看纯是负担 — 保留原码，一行即可恢复]
+        # DISABLED: pure overhead in practice — original code kept, one line to
+        # restore.
         # guard_registry.register(SystemPromptRemindGuard())
         # PollSpacingGuard (always active, inject-only): after consecutive
         # poll_tasks/dispatch_many rounds that return not-ready with nothing in
@@ -649,7 +643,7 @@ class WorkerAgent:
         # wall-clock budget — 2 not-ready polls of the same reviewer-class task
         # near the deadline refuse the next poll (adjudicate from evidence
         # already held); far from the deadline it stays fully silent.
-        # [DISABLED 2026-11-01 per user ruling: reviewer 相关 guard 全部暂停]
+        # DISABLED: reviewer-related guards suspended.
         # guard_registry.register(ReviewerDeadlineGuard(stats_fn=self._task_budget_stats))
         # Reviewer feedback guard (completion-time gate): a reviewer-class child
         # this session spawned that is still un-adjudicated blocks text-only
@@ -667,7 +661,7 @@ class WorkerAgent:
         # is one long-lived worker session (resumed across audits), so it keeps
         # its own context instead of re-deriving it. Disabled inside a reviewer
         # (env stamp) so an audit never spawns an audit of itself.
-        # [DISABLED 2026-11-01 per user ruling: reviewer 相关 guard 全部暂停]
+        # DISABLED: reviewer-related guards suspended.
         # from flagscale_agent.react.guard.reviewer_audit import (
         #     ReviewerAuditGuard, make_spawn_fn)
         # self._audit_guard = ReviewerAuditGuard(
@@ -682,9 +676,10 @@ class WorkerAgent:
         # Knowledge-first guard (always active, inject-only)
         self._knowledge_guard = KnowledgeSkillGuard()
         guard_registry.register(self._knowledge_guard)
-        # Verification discipline guard — retired 2026-11-01 (plan 字段化繁为简):
-        # verification.py 已删除（死代码：注册行注释多年，字段门全部退役）。
-        # step_done 证据门由 plan 的固定 Review 步骤承载（tools/plan_create.py）。
+        # Verification discipline guard — retired: its module was deleted as dead
+        # code (the registration line had been commented out, and its field gates
+        # are all retired). The step_done evidence gate is carried by the plan's
+        # fixed Review step (tools/plan_create.py).
 
         deps = KernelDeps(
             provider=self.provider,
@@ -724,10 +719,10 @@ class WorkerAgent:
         # _auto_read_task_statement) — at construction time this process does not
         # yet know what the statement is.
         #
-        # Registered ONLY when the feature is enabled. The schema entry costs 937
-        # bytes on EVERY request (measured), so an unconditional registration
-        # would change the request body of batches that never opted in and break
-        # the "unset = identical to before" property this feature depends on.
+        # Registered ONLY when the feature is enabled. The schema entry costs
+        # bytes on EVERY request, so an unconditional registration would change
+        # the request body of runs that never opted in and break the
+        # "unset = identical to before" property this feature depends on.
         self._task_statement_readers = None
         # Blind-spot region injected into the system prompt (slim reader mode).
         # Empty string = feature off or no blind spot found, so the region never
@@ -985,9 +980,9 @@ class WorkerAgent:
             "remaining": remaining,
             "pct": pct,
             # Rounds spent so far THIS turn. Consumers derive the turn's own
-            # measured cost-per-action (elapsed/rounds) instead of assuming one:
-            # a percentage alone cannot say how many actions are left, and the
-            # measured harness spends very different wall per round across models.
+            # cost-per-action (elapsed/rounds) instead of assuming one: a
+            # percentage alone cannot say how many actions are left, and the
+            # harness spends very different wall per round across models.
             "rounds": rounds,
         }
 
@@ -1116,8 +1111,8 @@ class WorkerAgent:
         # the state every process reaches right after __init__ refreshes the
         # prompt, before the first user turn. Persisting it materializes a
         # session dir with a 25KB conversation.json, 0 user turns and
-        # turn_count 0 — that is exactly the empty-shell accumulation (278 of
-        # 371 dirs measured 2026-11-01). Defer the save to the first real turn.
+        # turn_count 0 — that is exactly the empty-shell accumulation this
+        # guard exists to prevent. Defer the save to the first real turn.
         if not any(m.get("role") != "system" for m in self.history.messages):
             return
         # Keep the resume-list preview in sync with the actual conversation.
@@ -1141,9 +1136,9 @@ class WorkerAgent:
         )
         # Save full (pre-eviction) conversation alongside
         self._save_conversation_full()
-        # ...and the session's REASONING at the same instant (user directive
-        # 2026-11-28: the thinking log must persist whenever the conversation
-        # does, not only when a post-edit inject happens to fire).
+        # ...and the session's REASONING at the same instant: the thinking log
+        # must persist whenever the conversation does, not only when a
+        # post-edit inject happens to fire.
         #
         # WHY a second trigger is needed at all: the post-edit dump fires on a
         # WRITE, but a long stretch of decisive reasoning often ends in a READ,
@@ -1155,9 +1150,9 @@ class WorkerAgent:
         #
         # Same writer as the post-edit path (write_thinking_dump), same file,
         # same format — thinking_search parses ONE shape, not two. Cost is a
-        # single join+write of text already in memory (~3ms measured on a
-        # 986-entry session), and _save_conversation already runs off the
-        # critical path at turn boundaries and periodic checkpoints.
+        # single join+write of text already in memory, and _save_conversation
+        # already runs off the critical path at turn boundaries and periodic
+        # checkpoints.
         # Looked up rather than called directly: a partial/duck-typed agent
         # (test stubs, degraded hosts) may carry this save path without the
         # reasoning hook, and this method's contract is that persisting the
@@ -1372,9 +1367,8 @@ class WorkerAgent:
                 # conversation.json through session.save_conversation() and
                 # does NOT carry "periodic_checkpoint" -- so in that file the
                 # evidence of a checkpoint is destroyed by the very save that
-                # makes the file readable. Measured (2026-11-15 batch
-                # 16-15-31, 3 trials): every conversation.json ended with
-                # mtime == the final save and no flag, which is
+                # makes the file readable. Without it, every conversation.json
+                # ends with mtime == the final save and no flag, which is
                 # INDISTINGUISHABLE from "the checkpoint never ran". This
                 # one-line receipt survives the overwrite, so one
                 # `wc -l periodic_saves.log` answers the question directly.
@@ -1575,20 +1569,19 @@ class WorkerAgent:
     # Intra-stream degenerate-repeat detection (see _call_llm_stream). A single
     # response can emit an unbounded cycle of filler lines inside its THINKING
     # channel, which the kernel's per-response window cannot see. Calibrated on
-    # a real trial: the degenerate region shows 6 distinct lines in a 16-line
-    # window (longest 18 chars) while genuine reasoning shows 16 distinct in the
-    # same window (longest 583 chars). The bound is 8, not 6, so that a balanced
+    # a degenerate region: it shows 6 distinct lines in a 16-line window
+    # (longest 18 chars) while genuine reasoning shows 16 distinct in the same
+    # window (longest 583 chars). The bound is 8, not 6, so that a balanced
     # 8-phrase cycle (the same dead loop with more filler variety) is caught too
     # without reaching genuine reasoning's 16. 0 disables.
     INTRA_STREAM_REPEAT_WINDOW = 16
     INTRA_STREAM_REPEAT_DISTINCT_MOST = 8
 
-    # In-stream wall-clock cap for a PURE-thinking stream. Measured on the
-    # GLM Anthropic-compat endpoint (~4.6 tok/s served): a 16384-token token
+    # In-stream wall-clock cap for a PURE-thinking stream. At the served decode
+    # rate of the GLM Anthropic-compat endpoint (~4.6 tok/s): a 16384-token token
     # cap corresponds to ~2200-3500s of wall clock, so no TOKEN-based cap can
-    # ever fire inside a 900s budget — a single slow stream eats 45% of the
-    # turn (v12.1 trial o3NAGa9: one thinking stream burned 405.8s of 781.7s
-    # and the turn ended honest-BLOCKED with only a placeholder). The cap is
+    # ever fire inside a 900s budget — a single slow stream would eat the whole
+    # turn and end it with only a placeholder. The cap is
     # TIME, not tokens: abort the stream once it has been pure thinking for
     # this many seconds and no visible output has appeared. 0 disables.
     IN_STREAM_THINKING_WALL_SEC = 240
@@ -1598,12 +1591,12 @@ class WorkerAgent:
     # IN_STREAM_THINKING_WALL_SEC, which meant raising the normal wall silently
     # raised the exemption too (240→360 would push it 480→720s, leaving only
     # 180s of a 900s agent budget). Pinned to its own constant so the two can be
-    # tuned independently: measured bound from filter-js-from-html DBqayX4.
+    # tuned independently.
     FORCE_TOOL_WALL_CEIL_SEC = 480
 
-    # Char-collapse floor (see _detect_char_collapse in this module): the
-    # measured v28 trial produced ONE line of 119,373 consecutive '0' bytes
-    # (145KB log, 122K zeros) — filler WITHOUT newlines, which the line-window
+    # Char-collapse floor (see _detect_char_collapse in this module): a
+    # degenerate stream can emit ONE line of ~119k consecutive '0' bytes
+    # (122K zeros in a 145KB log) — filler WITHOUT newlines, which the line-window
     # above never evaluates (its `while "\n" in _intra_buf` gate stays closed).
     # The tail buffer is scanned after every thinking delta; a monotone run of
     # one byte this long cannot be genuine reasoning (a proof sketch names its
@@ -1611,20 +1604,19 @@ class WorkerAgent:
     INTRA_STREAM_CHAR_COLLAPSE_MIN_RUN = 1024
 
     # Single-line phrase-cycle detection (fifth filler mode): a newline-free
-    # cycle of short filler phrases (measured: the v28 filter-js stream also
-    # ran long single-line loops). The line-window above only evaluates
-    # completed lines, so a cycle with no newline is invisible to it. The
-    # calibration probe (/tmp/cycle_probe.py over 3 healthy trials from
-    # 2026-10-25, whole log incl. tool echo — a SUPERSET of the thinking-only
-    # stream this scans) bottoms out at 65 distinct chars in any 4096-char
+    # cycle of short filler phrases. The line-window above only evaluates
+    # completed lines, so a cycle with no newline is invisible to it. A
+    # calibration probe over healthy whole logs (incl. tool echo — a SUPERSET
+    # of the thinking-only stream this scans) bottoms out at 65 distinct chars
+    # in any 4096-char
     # window; an English filler cycle repeats a tiny phrase set (a 4-6 phrase
     # loop holds ~19-30 distinct bytes). The bound 32 keeps 2x margin under
     # the healthy floor and catches any realistic phrase cycle. 0 disables.
     INTRA_STREAM_CYCLE_TAIL_CHARS = 4096
     INTRA_STREAM_CYCLE_DISTINCT_MAX = 32
 
-    # _declared_delivery_paths() 已随 first-artifact guard 与 plan oracle
-    # 字段一并退役（其唯一调用方已删除）。
+    # _declared_delivery_paths() retired along with the first-artifact guard and
+    # the plan oracle fields (its only caller was deleted).
 
     def _mech_original_task(self) -> str:
         """First user turn of the session = the original task text, verbatim.
@@ -2106,7 +2098,7 @@ class WorkerAgent:
         # Worker mode: the CLI positional arg is a contract PATH; resolve
         # to the full contract text + role prefix before the loop sees it.
         query = resolve_worker_query(query)
-        # Blind-spot region (slim reader mode, user ruling 2026-11-24). The
+        # Blind-spot region (slim reader mode). The
         # statement is read `_BLINDSPOT_ROUNDS` times, each pass asking ONLY
         # where the statement leaves an outcome-bearing point undetermined; the
         # union of those lines becomes a RESIDENT REGION of the system prompt
@@ -2115,20 +2107,20 @@ class WorkerAgent:
         # returns "" and the region never renders.
         #
         # WHY THE SYSTEM PROMPT AND NOT A USER TURN. The old design injected the
-        # twelve-viewpoint readings as pinned user turns. Measured on
-        # one long graded run, 2026-11-17, those blocks were delivered and
-        # NEVER opened — zero of the 4,008 reading-unique eight-word sequences
-        # appeared anywhere in the assistant output. A user turn early in a long
+        # twelve-viewpoint readings as pinned user turns. On a long graded run
+        # those blocks were delivered and NEVER opened — zero of the
+        # reading-unique eight-word sequences appeared anywhere in the assistant
+        # output. A user turn early in a long
         # run scrolls out of attention; the system prompt is in front of the
         # model on every turn. The slim region is small enough to ride there.
         #
         # The task statement itself is still appended FIRST as the first user
         # turn — unchanged — so _mech_original_task() (and hard-reset's "### (1)
         # ORIGINAL TASK") still reads the task text at turn [0].
-        # NON-BLOCKING (measured 2026-11-24): this read is a forced-thinking LLM
-        # call whose latency is heavy-tailed (254.8s one run, >510s another on
-        # the same prompt). Blocking here loses the region whenever the tail is
-        # long — observed twice in production as `timed_out=1 lines=0`. Spawn it
+        # NON-BLOCKING: this read is a forced-thinking LLM call whose latency is
+        # heavy-tailed (minutes, with a long tail on the same prompt). Blocking
+        # here loses the region whenever the tail is long — the result then
+        # arrives as `timed_out=1 lines=0`. Spawn it
         # in the background and adopt it at the next turn boundary; the region
         # still reaches the system prompt, just not before turn 1.
         self._blindspot_block = self._auto_read_blindspots(query, background=True)
@@ -2138,7 +2130,7 @@ class WorkerAgent:
         # for efficiency and completion quality. Workers and resumed workers are
         # excluded — their contract/resume text is parent-authored and must not
         # be rewritten.
-        # [DISABLED 2026-11-01 per user ruling: single_shot 自动 append 多agent nudge 暂停]
+        # [DISABLED]
         # query = _run_single_shot_append_nudge(
         #     query, worker=is_worker(), resume=resolve_resume_query() is not None)
         # The task statement is the first user turn (see note above).
@@ -2403,8 +2395,8 @@ class WorkerAgent:
                 
                 if not user_inputs:
                     # `session_input_history` only exists for sessions driven
-                    # through the interactive prompt (measured: 23/110 on the
-                    # live store). Batch runs and resumed runs never write it,
+                    # through the interactive prompt. Batch runs and resumed runs
+                    # never write it,
                     # so falling back to "(no user input)" rendered a blank
                     # preview for a session that has real human turns. Recover
                     # the human's words from the message history instead —
@@ -2515,32 +2507,27 @@ class WorkerAgent:
     #: How many INDEPENDENT full passes over the ten viewpoints to run.
     #:
     #: One pass is one sample of "what does this statement say, seen through ten
-    #: questions". Three passes are three samples. Measured 2026-11-13 on a real
-    #: statement (2,731 B, adaptive-rejection-sampler) through the real tool and
-    #: the production provider: all ten viewpoints came back textually DISTINCT
-    #: on 5/5 passes even at temperature 0.0 (the served endpoint is not
-    #: deterministic), so a second pass is a genuinely new draw, not a copy.
+    #: questions". Three passes are three samples. The served endpoint is not
+    #: deterministic even at temperature 0.0, so a second pass is a genuinely
+    #: new draw, not a copy of the first.
     #:
-    #: Why 3 and not 5. The binding constraint is not "more interpretations" but
-    #: the viewpoints that return nothing. Across the 86-session readers batch,
-    #: 17.3% of all readings were NOTHING FOUND, concentrated in two viewpoints
-    #: (positional_calling 69.8% empty, interface_signature 46.5% empty). With
-    #: independent passes, P(at least one non-empty) goes:
-    #:     positional_calling 30.2% -> 66.0% (3) -> 83.4% (5)
-    #:     interface_signature 53.5% -> 89.9% (3) -> 97.8% (5)
+    #: The binding constraint is not "more interpretations" but the viewpoints
+    #: that return NOTHING FOUND — a minority of readings, concentrated in the
+    #: positional_calling and interface_signature viewpoints. With independent
+    #: passes, P(at least one non-empty) rises steeply from one pass to three
+    #: and only marginally from three to five:
     #:     10-viewpoint mean   82.7% -> 95.4% (3) -> 98.1% (5)
-    #: Three passes capture 12.7 of the 15.4 points available, i.e. ~82% of the
-    #: total gain, for 3/5 of the context. Five buys 2.7 more points.
+    #: Three passes capture ~82% of the total gain, for 3/5 of the context.
     #:
-    #: SERIAL on purpose (user ruling 2026-11-13): the extra wall-clock is
+    #: SERIAL on purpose: the extra wall-clock is
     #: accepted rather than restructuring the executor. Each pass keeps its own
     #: ten-way internal concurrency.
     #:
-    #: 3 -> 2 (user ruling 2026-11-15): measured on batch 2026-11-15__14-35-12,
-    #: the serial passes cost 143s/179s of pure startup wall-clock before the
-    #: first tool call (16-20% of a 900s budget), and two of three tasks went
-    #: from "finished naturally but wrong" to "timed out". A third pass buys
-    #: ~4 points of per-viewpoint recall (95.4 -> 98.1 needs 5 passes; 2 sits
+    #: Why 2 and not 3: the serial passes cost ~143s/179s of pure startup
+    #: wall-clock before the first tool call (16-20% of a 900s budget), and the
+    #: extra pass turns runs that would have finished into runs that time out.
+    #: A third pass buys ~4 points of per-viewpoint recall (95.4 -> 98.1 needs 5
+    #: passes; 2 sits
     #: just below the 3-pass knee) at a cost that turns finished runs into
     #: timeouts, which is a strictly worse trade on a fixed budget.
     _READERS_ROUNDS = 2
@@ -2548,7 +2535,7 @@ class WorkerAgent:
     #: Shown ONCE above the per-round blocks. It is a STATEMENT OF PROVENANCE,
     #: not an interpretation: the harness does not aggregate, vote, intersect,
     #: rank or prune anything, and this text is the only thing it adds to the
-    #: raw readings. Two clauses are load-bearing and each answers a measured
+    #: raw readings. Two clauses are load-bearing and each answers a specific
     #: failure mode:
     #:
     #:   * "not three votes" — the blocks are laid out ROUND BY ROUND, which
@@ -2827,21 +2814,19 @@ class WorkerAgent:
     #: only one pass happens to surface is exactly the one a single reading would
     #: miss, and the union over five passes catches more of them than two. The
     #: passes run concurrently (the slim tool fans them out), so five passes cost
-    #: about one pass of wall-clock, which is why the 2026-11-15 budget argument
-    #: that cut the heavy reader from 3 to 2 serial passes does not apply.
-    #: User-directed 2026-11-24: 1 round, to get the mechanism verified first.
-    #: History: 5 -> 3 -> 1. The endpoint force-enables thinking server-side and
+    #: about one pass of wall-clock, which is why the budget argument that cut
+    #: the heavy reader from 3 to 2 serial passes does not apply here. The
+    #: endpoint force-enables thinking server-side and
     #: a single pass over a long statement is expensive, so one pass is the
     #: cheapest unit that can still prove the region renders end-to-end. Each
     #: pass asks ONLY where the statement leaves an outcome-bearing point
     #: undetermined; the union over passes is kept, so raising this later only
     #: adds coverage, it does not change the mechanism.
     #:
-    #: RAISED BACK TO 5 (2026-11-29), user-approved: the single-pass setting was
-    #: a mechanism-verification unit and the verification is long done. Measured
-    #: on trial 4ieAUmA: the region DID arrive (rounds=1 contributed=1 lines=6)
-    #: but none of those six lines named the dimension the task's named standard
-    #: leaves unpinned -- one sample of "what is undetermined" is one sample, and
+    #: Set to 5, not 1: a single pass is only a mechanism-verification unit. At
+    #: round 1 the region DID arrive (rounds=1 contributed=1 lines=6) but none of
+    #: those six lines named the dimension the task's named standard leaves
+    #: unpinned -- one sample of "what is undetermined" is one sample, and
     #: its blind spots are exactly the ones a second reading would have added. So
     #: the recall floor this comment already states (RECALL, not wall-clock) was
     #: being violated by the setting itself. Cost is unchanged where it matters:
@@ -2889,8 +2874,8 @@ class WorkerAgent:
         rounds = max(1, int(getattr(self, "_BLINDSPOT_ROUNDS", 1)))
 
         if background:
-            # HEAVY-TAILED READ (measured 254.8s once, >510s another run on the
-            # same prompt/endpoint): never block the run's start on it. Spawn on
+            # HEAVY-TAILED READ (minutes, with a long tail on the same
+            # prompt/endpoint): never block the run's start on it. Spawn on
             # a daemon thread; _poll_blindspot_ready() adopts the result at the
             # next turn boundary. The thread owns its own exceptions.
             self._blindspot_thread_result = None
@@ -3011,8 +2996,8 @@ class WorkerAgent:
             return False
         self._blindspot_block = region
         # ALSO announce it in the conversation, not only in the system prompt.
-        # A resident system-prompt region is easy to scroll past: the measured
-        # failure mode of the previous design was exactly this — the readings
+        # A resident system-prompt region is easy to scroll past: the failure
+        # mode of the previous design was exactly this — the readings
         # were delivered and NEVER opened (0 of 4008 reading-unique 8-grams in
         # the assistant output). A one-line user turn at the moment the region
         # becomes available tells the model, in its own stream, that the reading
@@ -3231,7 +3216,7 @@ class WorkerAgent:
         # Also adopt a finished background blind-spot read HERE, at the tool
         # boundary, not only at the turn boundary in _react_loop. A single-shot
         # run executes MANY tool iterations inside ONE turn, so the turn boundary
-        # can arrive after the run is already over (measured: the background read
+        # can arrive after the run is already over (the background read
         # finished with `contributed=1 lines=5` but `region adopted` never
         # logged, because the whole turn never returned). The tool boundary fires
         # inside the turn, which is exactly when the region must land.
@@ -3258,12 +3243,11 @@ class WorkerAgent:
         # Periodic durable save. A timeout kill delivers SIGTERM and then
         # SIGKILL after a ~1s grace window; the SIGTERM handler alone cannot
         # finish serializing a 300-350KB conversation inside that window
-        # (measured: 49 of 802 timed-out trials since 2026-10 left ZERO
-        # conversation.json — not even a .tmp — and their agent_exec overshot
-        # the budget by only 0.15-0.29s, i.e. they died inside the grace
-        # window). Saving at turn boundaries alone therefore loses the whole
+        # (a timed-out run left ZERO conversation.json — not even a .tmp — with
+        # agent_exec overshooting the budget by only ~0.2s, i.e. it died inside
+        # the grace window). Saving at turn boundaries alone therefore loses the whole
         # run whenever the kill lands mid-turn, so also checkpoint on a fixed
-        # interval measured from tool callbacks (the only per-action hook).
+        # interval taken from tool callbacks (the only per-action hook).
         self._maybe_periodic_save()
 
 
@@ -3379,8 +3363,8 @@ class WorkerAgent:
         # calls exist, the response already has visible output and aborting
         # would only truncate genuine work.
         #
-        # force_tool exemption (measured, round 5 regex-chess trial gfpT6ap):
-        # the endpoint forces thinking ON server-side, so a forced call still
+        # force_tool exemption: the endpoint forces thinking ON server-side, so
+        # a forced call still
         # thinks FIRST — and both caps abort the stream during that thinking,
         # so the mandatory tool call is never reached and the enforcement is
         # toothless (two caps fired, acts stayed at 2). When the escalation
@@ -3388,7 +3372,7 @@ class WorkerAgent:
         # already forced to end its turn with a tool call, so letting the
         # thinking finish is bounded by the server-side max_tokens.
         #
-        # Squeeze override (user directive, 2026-10-30): when the kernel's
+        # Squeeze override: when the kernel's
         # escalation ladder reaches the HARD STOP rung and STILL no
         # write/edit has landed, it sets self._thinking_cap_override (e.g.
         # 3000). The override WINS over the force_tool exemption (order
@@ -3401,8 +3385,8 @@ class WorkerAgent:
         # The override arrives as a CALL kwarg (kernel.py forwards it), not
         # as an instance attribute: the HARD STOP rung lives on the KERNEL
         # instance, so getattr(self, ...) here reads the AGENT instance and
-        # always saw None (measured, round 6 regex-chess trial SbvVjVR:
-        # override set on kernel, cap_budget still 0 → "0 token cap").
+        # always reads None (override set on kernel, cap_budget still 0 →
+        # "0 token cap").
         _sq = thinking_cap_override
         if _sq and _sq > 0:
             cap_budget = int(_sq)
@@ -3415,11 +3399,10 @@ class WorkerAgent:
         # ── Intra-stream degenerate-repeat breaker (thinking channel) ──
         # The kernel's windowed repeat detector sees ONE fingerprint per
         # RESPONSE (assistant content), so it is blind to a model that
-        # degenerates INSIDE a single response. Measured on a real trial: the
-        # visible log reached 9382 lines whose tail 1000 held `OK.` x250 /
-        # `Go.` x250 / `Let me run.` x249 / `Running.` x125 with ZERO tool
-        # calls and ZERO turn boundaries — one unbounded THINKING stream
-        # emitting a 4-line cycle. The kernel saw a single response, nothing
+        # degenerates INSIDE a single response. A degenerate log reaches many
+        # thousands of lines whose tail holds a handful of filler phrases
+        # repeated a few hundred times each, with ZERO tool calls and ZERO turn
+        # boundaries — one unbounded THINKING stream emitting a 4-line cycle. The kernel saw a single response, nothing
         # fired, and the wall burned to the deadline with no deliverable.
         # Calibrated on that log: the degenerate region shows <=6 distinct
         # non-empty lines in a 16-line window (longest line 18 chars), while
@@ -3432,9 +3415,9 @@ class WorkerAgent:
         intra_degenerate = False
 
         # Call-shape compatibility: the unforced call must keep its exact
-        # 2-arg form — measured (regression 2026-10-30): forwarding the kwarg
-        # unconditionally broke 13 tests whose patched providers use 2-arg
-        # lambdas (TypeError). The flag rides only when armed.
+        # 2-arg form — forwarding the kwarg unconditionally breaks callers whose
+        # patched providers use 2-arg lambdas (TypeError). The flag rides only
+        # when armed.
         if force_tool:
             stream = retry_with_backoff(
                 lambda: self.provider.chat_stream(messages, schemas,
@@ -3457,9 +3440,9 @@ class WorkerAgent:
         # Started at stream creation, NOT at the first thinking delta: an
         # endpoint that accepts the request and then returns nothing (or only
         # keep-alive chunks) would otherwise never start the clock, so the cap
-        # could not fire on the exact case it exists for. Measured on a real
-        # trial, the last delta landed at 20:05:38 and the next byte at
-        # 20:11:03 — 325s of silence — so silence is the dominant failure mode.
+        # could not fire on the exact case it exists for. In practice a stream
+        # can go silent for several minutes mid-response, so silence is the
+        # dominant failure mode.
         _stream_t0 = time.time()
 
         def compress_newlines(text, trailing_from_prev, is_first):
@@ -3515,8 +3498,8 @@ class WorkerAgent:
                 return stream
         _silence_state = {"tripped_at": None}
 
-        # force_tool exemption for the silence watchdog too (same measured
-        # failure mode as the token cap above): the endpoint forces thinking
+        # force_tool exemption for the silence watchdog too (same failure mode
+        # as the token cap above): the endpoint forces thinking
         # ON, the watchdog would close the stream mid-thinking, and the
         # mandatory tool call would never be reached.
         # Squeeze override wins (same ordering as cap_budget above): when the
@@ -3535,25 +3518,22 @@ class WorkerAgent:
             _wd_limit = max(90, int(self.IN_STREAM_THINKING_WALL_SEC * _ratio)) \
                 if _ratio > 0 else 90
         else:
-            # FORCE_TOOL EXEMPTION, BOUNDED (2026-11-07 fix).
-            # The exemption exists for a measured reason (round 5, regex-chess
-            # gfpT6ap): the endpoint forces thinking ON server-side, so a
-            # forced call still thinks first, and the normal 240s wall cap
-            # aborted that thinking before the mandatory tool call was ever
-            # reached — the enforcement was toothless.
-            # But an UNBOUNDED exemption turned into a bigger loss: measured
-            # on filter-js-from-html (2026-11-06 trial DBqayX4, reward 0), one
-            # saturated step emitted 65536 tokens (== max_output_tokens) in
-            # 808.4s = 44.9% of the task's 1799s budget, and the turn then
-            # burned 8 more zero-token steps to the wall with the cap stood
-            # down. Aborting that filler cannot hurt the forced tool call: the
+            # FORCE_TOOL EXEMPTION, BOUNDED.
+            # The exemption exists for a structural reason: the endpoint forces
+            # thinking ON server-side, so a forced call still thinks first, and
+            # the normal 240s wall cap would abort that thinking before the
+            # mandatory tool call was ever reached — the enforcement would be
+            # toothless.
+            # But an UNBOUNDED exemption is a bigger loss: one saturated step
+            # can emit max_output_tokens in ~800s (a large share of a typical
+            # task budget), and the turn then burns more zero-token steps to the
+            # wall with the cap stood down. Aborting that filler cannot hurt the forced tool call: the
             # call is emitted as tool_use deltas, which set tool_calls and
             # disarm every wall cap below anyway. So force_tool keeps a REAL
             # limit — the generous ratio-scaled one, not 0.
-            # Explicit ceiling on the exemption: 480s is the measured bound
-            # (filter-js-from-html DBqayX4: one saturated step ate 808.4s =
-            # 44.9% of a 1799s budget, then 8 more zero-token steps to the
-            # wall). Scaling by 2 off IN_STREAM_THINKING_WALL_SEC would drag
+            # Explicit ceiling on the exemption: 480s is the operational bound
+            # (one saturated step eats ~800s before the wall). Scaling by 2 off
+            # IN_STREAM_THINKING_WALL_SEC would drag
             # this bound along whenever the normal wall is raised (240→360
             # would make it 720s, leaving 180s of a 900s budget), so the
             # exemption is pinned to its own constant instead.
@@ -3597,10 +3577,9 @@ class WorkerAgent:
                     # but that placement is structurally blind to the failure
                     # it targets: the provider loop above is a blocking socket
                     # read, so when the endpoint goes SILENT no thinking delta
-                    # is dispatched and the per-delta check never runs. Measured
-                    # on a real trial: timestamps stop at 20:05:38 and the next
-                    # byte is 20:11:03 -- 325s of silence, with the per-delta
-                    # wall-clock branch (240s) never firing.
+                    # is dispatched and the per-delta check never runs: the
+                    # timestamps simply stop and resume minutes later, with the
+                    # per-delta wall-clock branch (240s) never firing.
                     #
                     # This event-level check covers the case where the endpoint
                     # keeps sending REAL chunks (usage/empty deltas) but no
@@ -3828,8 +3807,8 @@ class WorkerAgent:
                     time.sleep(wait)
                     # Rebuild with the SAME call shape. Dropping force_tool here
                     # silently removed the channel constraint on every retried
-                    # stream -- the same measured failure family as the 2-arg
-                    # lambda in kernel.py (flag set, request still prose-only).
+                    # stream -- the same failure family as the 2-arg lambda in
+                    # kernel.py (flag set, request still prose-only).
                     # A 2-arg test double still degrades rather than crashing.
                     if force_tool:
                         try:

@@ -38,7 +38,7 @@ _MAX_RESULT_CHARS = 24000
 # Snippet window when mode='snippet'.
 _SNIPPET_CHARS = 700
 
-# Tolerates a suffix after the number: logs written by the pre-2026-11-28 code
+# Tolerates a suffix after the number: logs written by the pre- code
 # carry "## reasoning N (truncated)" headers, and those files must stay
 # searchable so an existing session's history is not lost to a parser details.
 _ENTRY_RE = re.compile(r"^## reasoning (\d+).*$", re.MULTILINE)

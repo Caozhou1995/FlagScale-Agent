@@ -45,7 +45,7 @@ class BackupGuard(Guard):
         # First shell command: upfront backup reminder.
         # NOTE: do NOT set _first_shell_seen here. If we consumed the flag on the
         # first block, a BATCHED first turn (LLM emits several shell calls at once)
-        # would only block the FIRST shell — the per-tool pre-check loop in
+        # blocks only the FIRST shell — the per-tool pre-check loop in
         # kernel.py runs check_pre for each call in order, and once the flag flips
         # every later shell in the same batch slips through unguarded and executes.
         # The flag is only consumed once the block is actually RELEASED via a valid

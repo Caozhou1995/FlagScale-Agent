@@ -272,8 +272,8 @@ TASK STATEMENT
 # A single reading that returns ONLY blind spots, not a transcription of the
 # statement. The twelve-viewpoint reader above re-states much that the model
 # already reads correctly (the signature, the positional binding, whether a
-# bound is inclusive, the titled fields); measured on real sessions, 8-9 of the
-# twelve readings confirmed something the model would not have got wrong, which
+# bound is inclusive, the titled fields); most of the
+# twelve readings confirm something the model would not have got wrong, which
 # dilutes the one or two readings that carry a genuine blind spot. This prompt
 # asks for the blind spots alone: the points the task text does NOT settle and
 # that, settled one way versus another, change the DELIVERED BYTES. If there is
@@ -346,7 +346,7 @@ class TaskStatementReadersTool(Tool):
     name = "read_task_statement"
     # Derived, never a literal: the description is the model's only map of what
     # this tool can do, so a stale count or a stale view list would advertise a
-    # different tool than the one that runs (measured drift: the list was
+    # different tool than the one that runs (a hard-coded list drifts: it was
     # hard-coded at ten names and omitted world_anchor once it shipped).
     description = (
         f"Read the task statement through {len(VIEWPOINTS)} independent "
@@ -380,7 +380,7 @@ class TaskStatementReadersTool(Tool):
         self._task_text = task_text or ""
         self._max_workers = max(1, min(max_workers, len(VIEWPOINTS)))
         # Wall-clock ceiling for the WHOLE blind-spot read (all passes share it).
-        # MEASURED (2026-11-24, in-container, DeepSeek-V4.1-Flash@flagos): 5
+        # OBSERVED in-container (DeepSeek-V4.1-Flash@flagos): 5
         # concurrent passes complete in ~102s (each non-stream pass ~70s with
         # server-forced thinking; they contend), returning 37 real lines. A 90s
         # deadline therefore cut every pass off (timed_out=5, empty region) —
@@ -388,14 +388,14 @@ class TaskStatementReadersTool(Tool):
         # (_read_all) has NO per-call timeout and simply waits; this matches it
         # with generous headroom: 300s is still <17% of the default 1800s run
         # budget and cannot silently turn a working read into an empty one.
-        # MEASURED (2026-11-24, real 1906-char dna task, streaming single pass
-        # on DeepSeek-V4.1-Flash@flagos): the pass returns real non-empty
-        # content in 254.8s. A 300s deadline therefore leaves only ~15%
+        # OBSERVED on a typical long task statement, streaming single pass:
+        # the pass returns real non-empty content in roughly 255s. A 300s
+        # deadline therefore leaves only ~15%
         # headroom — one variance spike puts every pass back to timed_out and
         # silently empties the region. 480s keeps >85% headroom over the
-        # MEASURED time while still <27% of the default 1800s run budget.
-        # MEASURED AGAIN (2026-11-24, same task, prompt extended with the
-        # field-standard axis): a real run at 480s still reported
+        # OBSERVED time while still <27% of the default 1800s run budget.
+        # OBSERVED AGAIN (same task class, prompt extended with the
+        # field-standard axis): a run at 480s still reported
         # `rounds=1 timed_out=1 lines=0`, so 480s sits BELOW this prompt's tail
         # and the axis version never got a single region into a real run. The
         # cost of a longer ceiling is now bounded by the design itself: the read
@@ -574,8 +574,7 @@ class TaskStatementReadersTool(Tool):
         prompt = _BLINDSPOT_PROMPT.format(
             task_text=self._task_text, sentinel=_BLINDSPOT_SENTINEL)
         messages = [{"role": "user", "content": prompt}]
-        # STREAM, don't call chat(). MEASURED (2026-11-24, real 1906-char dna
-        # task, DeepSeek-V4.1-Flash@flagos): a NON-streaming chat() pass exceeds
+        # STREAM, don't call chat(). A NON-streaming chat() pass exceeds
         # 400s — the server force-enables thinking, and a non-stream request must
         # buffer the ENTIRE thinking + answer server-side before returning one
         # HTTP response. The agent's main loop never hits this because it uses

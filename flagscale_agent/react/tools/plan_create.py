@@ -51,7 +51,7 @@ _REVIEW_STEP_ACCEPTANCE = [
     "in which it is false and why that is a safe bet.",
     "PRE-MORTEM. Assume you are wrong: name the single point most likely to fool you and "
     "say how you ruled it out.",
-    # [DISABLED 2026-11-01 per user ruling: Review 步骤的 reviewer 派出指引暂停]
+    # [DISABLED]
     # "REVIEWER, a deliberate trade-off, not a mandate. Know its benefit — a fresh context "
     # "surfaces the defect "
     # "your own tests cannot construct — and price it against the time budget of a worker's "
@@ -160,7 +160,7 @@ _FRAME_STEP_ACCEPTANCE = [
     "better method, a more correct method, or an unconsidered decomposition — and rule on "
     "each (adopt / reject with the reason). You framed this plan, so its premises are "
     "invisible to you; that is why the ruling is written down rather than thought.",
-    # [DISABLED 2026-11-01 per user ruling: plan Frame 的 diverger 派出暂停]
+    # [DISABLED]
     # "DIVERGER (a deliberate trade-off, not a mandate). Know its benefit — it probes the "
     # "FRAMING before any artifact exists, the cheapest moment to fix a wrong premise — and "
     # "price it against the time budget of a worker's whole deadline. Dispatch spawn_worker with "

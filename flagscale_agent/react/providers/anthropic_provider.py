@@ -110,19 +110,17 @@ class AnthropicProvider(LLMProvider):
     # Transcript-level image budget: EVERY request re-sends the whole history,
     # so N historical read_image results re-ship N images each call. Two 3MB
     # base64 images (~4MB encoded each) alone approach the gateway's 10MB
-    # request limit and kill the session mid-run (measured: video-processing
-    # trial died with HTTP 413 "request body too large" at turn 1).
+    # request limit and kill the session mid-run with HTTP 413 "request body
+    # too large" on the very first turn.
     #
-    # MEASURED BUG — the budget must count BYTES, not blocks (2026-11-27):
-    # this was `MAX_REQUEST_IMAGE_BLOCKS = 1`, i.e. it silently priced a 5 KB
-    # crop the same as a 3.5 MB photo. read_image caps raw at 3.5 MB
+    # The budget must count BYTES, not blocks: a block count silently prices a
+    # 5 KB crop the same as a 3.5 MB photo. read_image caps raw at 3.5 MB
     # (~4.67M base64 chars), but a cropped `region` view is typically a few KB.
-    # gcode-to-text died on exactly this: 49 read_image calls, each crop ~5 KB,
-    # and every earlier crop was replaced by a placeholder — so the model could
-    # never hold "left half" and "right half" at once, and it oscillated 68
-    # times between the two wrong readings of the same glyph ('0'/'o') before
-    # guessing wrong. Its own trace names the mechanism: "the earlier images get
-    # dropped … I claimed readings without seeing". Counting bytes keeps the
+    # Under a block budget every earlier crop is replaced by a placeholder — so
+    # the model can never hold "left half" and "right half" at once, and it
+    # oscillates between two wrong readings of the same glyph ('0'/'o') instead
+    # of comparing them; the trace reports "the earlier images get dropped … I
+    # claimed readings without seeing". Counting bytes keeps the
     # 413 defence intact (one maxed-out image still exhausts the budget: 4.67M
     # chars > 6M/2) while letting any number of small crops coexist (32 × 5 KB
     # = 0.16 MB, three orders of magnitude under the ceiling).
@@ -131,10 +129,10 @@ class AnthropicProvider(LLMProvider):
     # Some Anthropic-compatible gateways accept an image block only when it sits
     # directly in a *user* message's content list, and silently drop image blocks
     # nested inside tool_result.content (the shape the Anthropic API documents).
-    # Measured on this deployment's gateway: the same ImageResult answered the
-    # quadrant colours correctly from a user message and answered "I can't
-    # determine the colours — the image content wasn't available to read" when
-    # nested in tool_result. Hoisting costs nothing where nesting works and is
+    # On a gateway of this class the same ImageResult answers the quadrant
+    # colours correctly from a user message and answers "I can't determine the
+    # colours — the image content wasn't available to read" when nested in
+    # tool_result. Hoisting costs nothing where nesting works and is
     # the only thing that works where it does not, so it is unconditional.
     def _hoist_tool_result_images(self, chat_messages):
         """Move image blocks out of tool_result.content into a trailing user msg.
@@ -345,15 +343,15 @@ class AnthropicProvider(LLMProvider):
             # endpoint never issued one; it is never fabricated.
             #
             # REVERSES the earlier "keep only if signed" rule, on evidence:
-            #   * MEASURED 2026-11-28 (tokenhub + flagos, three arms): replaying
+            #   * Replaying
             #     {"type":"thinking","thinking":<real text>,"signature":""}
             #     returns HTTP 200 — identical to a real or fake signature. So
-            #     the rejection this rule was defending against does not exist
-            #     on either endpoint.
-            #   * tokenhub emits NO signature_delta at all (n=5), so "unsigned
-            #     means untrustworthy" deleted 100% of its reasoning on every
+            #     the rejection that rule was defending against does not exist
+            #     on the endpoints that were probed.
+            #   * Some endpoints emit NO signature_delta at all, so "unsigned
+            #     means untrustworthy" deleted 100% of their reasoning on every
             #     replay — the very erasure bug this file must not have.
-            #   * The old N=4 note mixed two populations: blocks signed by a
+            #   * The earlier rule mixed two populations: blocks signed by a
             #     DIFFERENT model/session (genuinely suspect) and blocks from
             #     this same session. Text presence separates them cleanly, and
             #     the vendor doc asks for the full content array to be replayed.
@@ -384,13 +382,13 @@ class AnthropicProvider(LLMProvider):
         return out if changed else chat_messages
 
     # ── Third-party gateway: reasoning-replay rejection ───────────────────
-    # MEASURED 2026-11-26 on tokenhub (anthropic-compatible, base_url not
-    # anthropic.com): replayed histories of ~120 messages intermittently die
+    # On an anthropic-compatible gateway whose base_url is not anthropic.com,
+    # replayed histories of ~120 messages intermittently die
     # with HTTP 400 "The `reasoning_content` in the thinking mode must be
     # passed back to the API". The SAME payload, re-sent unchanged, sometimes
-    # returns 200 — 16 probes over three arms produced 3 rejections spread
-    # across every shape (no thinking / real thinking / synthesized empty
-    # thinking), and one arm passed 6/6 immediately after failing 2/2. That
+    # returns 200, and rejections are spread across every message shape
+    # (no thinking / real thinking / synthesized empty thinking), including a
+    # shape that succeeded repeatedly right after failing twice. That
     # pattern (identical bytes, different verdict) means the gateway balances
     # across upstreams that do not all enforce the rule, so NO single message
     # shape is a fix. What removes it is retrying the call, and degrading the
@@ -407,13 +405,13 @@ class AnthropicProvider(LLMProvider):
                 and "must be passed back" in text)
 
     # ── "Thinking mode does not support this tool_choice" ──
-    # Measured 2026-11-26 (write-compressor__F6LwKJb): the kernel's endgame
-    # window armed force_tool, so the request carried tool_choice={"type":"any"};
-    # the gateway answered HTTP 400 "'Thinking mode does not support this
-    # tool_choice'" and the turn DIED — 660.7s of work, ~4min of budget left,
-    # reward 0. The rejection is not about our bytes being malformed: 44 probes
-    # of the identical shape (thinking on, tool_choice any, stream, temp 0,
-    # thinking-bearing history) all returned 200 against the same gateway. Only
+    # The kernel's endgame window arms force_tool, so the request carries
+    # tool_choice={"type":"any"}; some gateways answer HTTP 400 "'Thinking mode
+    # does not support this tool_choice'" and the turn dies with all its
+    # accumulated work and budget discarded. The rejection is not about our
+    # bytes being malformed: probes of the identical shape (thinking on,
+    # tool_choice any, stream, temp 0, thinking-bearing history) all returned
+    # 200 against the same gateway. Only
     # SOME upstreams behind the balancer are reasoner deployments that forbid
     # the combination — the same per-request coin flip already documented for
     # the reasoning_replay rejection above. So no "probe first, then decide"
@@ -485,10 +483,9 @@ class AnthropicProvider(LLMProvider):
         # NOT every 400 is unattributable. A 400 that names a cause we cannot
         # fix by reshaping the body is a verdict, and resending it just burns
         # the turn's remaining wall clock (4 identical retries = 4 round trips
-        # of latency-for-nothing). Measured 2026-11-26 with a held-out vector
-        # set: "invalid api key", "insufficient balance" and "jinja template
-        # error" were all classified retryable by the version of this predicate
-        # that returned True for every non-context-limit 400. These markers are
+        # of latency-for-nothing). A predicate that returns True for every
+        # non-context-limit 400 misfiles "invalid api key", "insufficient
+        # balance" and "jinja template error" as retryable. These markers are
         # the credential / account / template / hard-limit classes: reshapeless
         # by construction, because none of them is a property of the payload
         # features the degrade stages strip (cache_control, temperature,
@@ -559,9 +556,9 @@ class AnthropicProvider(LLMProvider):
         if self._thinking_budget and self._thinking_budget > 0:
             # The endpoint thinks by DEFAULT when the request carries no
             # `thinking` field, so omitting the kwarg does not stop it. It DOES
-            # honour an explicit {"type":"disabled"} (measured 2026-11-26:
-            # 3/3 text-only replies, and 3/3 tool_use when combined with
-            # tool_choice=any) — that shape is the stage-1 degrade in
+            # honour an explicit {"type":"disabled"}, which yields a text-only
+            # reply and, combined with tool_choice=any, a tool_use block — that
+            # shape is the stage-1 degrade in
             # _degrade_for_toolchoice. Under force_tool the kwarg is still
             # simply omitted rather than sent as disabled: the mandatory tool
             # call is reached with thinking allowed, and the client-side caps
@@ -614,8 +611,8 @@ class AnthropicProvider(LLMProvider):
 
     # A rejection is a per-request coin flip, not a verdict on our bytes: the
     # gateway fronts several upstreams and only some enforce the replay rule.
-    # Four back-to-back resends therefore sample too few upstreams -- measured
-    # 2026-11-26, five consecutive user-visible failures each exhausted the old
+    # Four back-to-back resends therefore sample too few upstreams -- observed
+    # five consecutive user-visible failures each exhausted the old
     # four attempts. So retries are (a) numerous, (b) spread in TIME so the
     # balancer lands on another upstream, and (c) alternate the two shapes we
     # have (all-thinking-stripped / all-thinking-present), so no single
@@ -893,18 +890,17 @@ class AnthropicProvider(LLMProvider):
         except anthropic.BadRequestError as exc:
             if self._is_toolchoice_thinking_error(exc):
                 # This rejection is a per-upstream policy, not a malformed
-                # request: degrade rather than ending the turn (measured
-                # 2026-11-26, write-compressor F6LwKJb — one 400 cost the
-                # whole turn and the reward).
+                # request: degrade rather than ending the turn, because a
+                # single 400 here would cost the whole turn.
                 response = self._create_with_toolchoice_recovery(kwargs)
             elif self._is_third_party and self._is_reasoning_replay_error(exc):
                 response = self._create_with_reasoning_retry(kwargs)
             elif self._is_generic_retryable_400(exc):
                 # Opaque 400 the gateway will not explain (e.g. the 400001
-                # "rejected by an internal MaaS component" body). Measured
-                # 2026-11-26: such a body can arrive for a payload the same
-                # gateway accepts moments later, and treating it as permanent
-                # killed a turn with minutes still on the clock.
+                # "rejected by an internal MaaS component" body). Such a body
+                # can arrive for a payload the same gateway accepts moments
+                # later, so treating it as permanent would kill a turn with
+                # minutes still on the clock.
                 response = self._create_with_generic_recovery(kwargs)
             else:
                 raise
@@ -943,8 +939,8 @@ class AnthropicProvider(LLMProvider):
                 raise
         except anthropic.BadRequestError as exc:
             if self._is_toolchoice_thinking_error(exc):
-                # The rejection this trial died on (2026-11-26, write-compressor
-                # F6LwKJb): `messages.stream()` opens lazily, so a rejected open
+                # A rejection of this class on an open: `messages.stream()`
+                # opens lazily, so a rejected open
                 # has consumed nothing and NOTHING was written to the caller —
                 # re-opening with the degraded shape is safe here.
                 last = exc
@@ -1083,14 +1079,14 @@ class AnthropicProvider(LLMProvider):
         # The signature is carried when the endpoint issued one, and left as ""
         # when it did not — NEVER fabricated.
         #
-        # MEASURED 2026-11-28: the signature arrives as a SINGLE
+        # OBSERVED: the signature arrives as a SINGLE
         # `signature_delta` at the END of the thinking block, after all the
         # `thinking_delta`s. So anything that ends the stream early (the runtime
         # thinking cap in agent.py `break`s out) keeps the text and loses the
         # signature.
         #
         # WHY THE EARLIER RULE ("only persist when signed") WAS WRONG — both of
-        # its premises were measured false:
+        # its premises were false:
         #   1. It claimed dropping lost nothing, because the kernel re-injects
         #      the reasoning via <previous_reasoning>. That re-injection exists
         #      ONLY on the cap branch (kernel.py:1041/1083/1099/1739) and
@@ -1098,11 +1094,11 @@ class AnthropicProvider(LLMProvider):
         #      non-cap path (and on every endpoint that never issues a
         #      signature) nothing re-injects it, so the thought was destroyed.
         #   2. It assumed a real-text/empty-signature block risks a rejection.
-        #      MEASURED on both tokenhub and flagos: replaying
+        # That assumption is false: replaying
         #      {"type":"thinking","thinking":<real text>,"signature":""}
         #      returns HTTP 200 — same as with a real or fake signature.
-        # tokenhub never emits a signature at all (n=5, no signature_delta
-        # event), so under the old rule its thinking was dropped 100% of the
+        # Some endpoints never emit a signature at all (no signature_delta
+        # event), so under the old rule their thinking was dropped 100% of the
         # time. Content is never discarded; only the signature is left empty,
         # which is the honest report of "the endpoint did not sign this".
         sig = response.get("signature") or ""

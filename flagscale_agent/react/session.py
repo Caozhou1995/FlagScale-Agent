@@ -340,7 +340,7 @@ def mark_completed(session_dir: str):
 # contracts, eviction placeholders). A session LIST that shows "the last user
 # message" therefore shows harness plumbing, and — worse — when that last message
 # is a `tool_result` block it has no text at all, so the preview renders EMPTY and
-# a busy session looks like an empty one. MEASURED on the live store
+# a busy session looks like an empty one. Observed on the live store
 # (110 sessions): 84 previews were blank for this reason while ZERO sessions
 # were genuinely empty. Treating "blank preview" as "empty session" would have
 # deleted every real conversation.
@@ -359,8 +359,8 @@ _HARNESS_USER_PREFIXES = (
 )
 
 # Tool RESULTS that the harness appends into `role: user` as a plain string
-# rather than a tool_result block. Measured case 087f42df / 924e95f3: a 3-message
-# session whose real prompt sits at index 1 and whose newest user message is this
+# rather than a tool_result block. Seen in a 3-message session
+# whose real prompt sits at index 1 and whose newest user message is this
 # tool output, so a backward scan shows tool output where the human's own words
 # belong. The header string is the render contract of
 # tools/read_task_statement.py:_render — keep the two in sync.
@@ -496,7 +496,7 @@ def is_worker_session(data: Dict[str, Any], session_dir: str = "") -> bool:
         # summary, so the live history no longer carries the contract — but the
         # untouched transcript is still on disk next to it under
         # `conversation_full.json`. Check that before concluding "human session":
-        # measured case 74791ab1 has an all-summary live history and a full
+        # a reset session can have an all-summary live history and a full
         # transcript whose first message is the LEAF contract.
         return _worker_by_full_transcript(session_dir)
     return False

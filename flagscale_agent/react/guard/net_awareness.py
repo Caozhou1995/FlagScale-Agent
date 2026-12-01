@@ -70,9 +70,9 @@ _NET_ACQUIRE_TOKENS = (
     "oras pull", "skopeo copy",
     # generic downloaders — download FORMS only; a bare page fetch is not
     # acquisition and should not be nagged about. Kept as separate flags rather
-    # than a "--output" substring so their ORDER does not matter (measured
-    # miss: 'curl -L -o f.tgz URL' has -o second, and a 'curl -o' token
-    # therefore never matched it).
+    # than a "--output" substring so their ORDER does not matter (matching on
+    # the token 'curl -o' misses 'curl -L -o f.tgz URL', where -o comes
+    # second).
     "wget http", "wget ftp", "wget -c", "wget --",
     "aria2c ", "axel ",
 )
@@ -171,8 +171,8 @@ def _strip_env_and_prefixes(seg: str) -> str:
                 changed = True
                 break
         # `timeout 30 curl ...` — the coreutils wrapper takes a DURATION before
-        # the real command. Measured blind spot: every curl in a real trial was
-        # wrapped in `timeout N`, so the head was always 'timeout' and the
+        # the real command. Blind spot: when a curl is wrapped in `timeout N`
+        # the head is always 'timeout' and the
         # download-form check never even looked at `curl`. Strip the numeric
         # operand too (handles `timeout 30`, `timeout -s KILL 60`, `timeout 1.5h`).
         m = re.match(r"^timeout\s+(?:-s\s*\S+\s+|-k\s*\S+\s+)*[\d.]+[smhd]?\s+", seg)
@@ -181,8 +181,8 @@ def _strip_env_and_prefixes(seg: str) -> str:
             changed = True
             continue
         # `env -u HTTPS_PROXY -u HTTP_PROXY curl ...` — env takes FLAGS before
-        # the real command. Measured miss: the agent's own no-proxy probe used
-        # exactly this form, so the head stayed 'env'. Strip env's flags
+        # the real command. Blind spot: a no-proxy probe uses exactly this form,
+        # so the head stays 'env'. Strip env's flags
         # (-u NAME, -i, -0, --unset=NAME, VAR=val pairs).
         m = re.match(r"^env\s+(?:(?:-[ui0]|--unset=\S*)\s+\S*\s*|[A-Za-z_]\w*=\S*\s+)*", seg)
         if m and m.end() > 4:
@@ -303,17 +303,18 @@ def is_network_acquire(cmd: str) -> bool:
         stripped = _strip_env_and_prefixes(seg)
         low = stripped.lower()
         # A command whose FIRST token is just an echo/printf/cat-heredoc is
-        # MENTIONING a command, not running it. Measured false positive:
-        # `echo 'pip install x'` fired. Require the verb to be at the head of
+        # MENTIONING a command, not running it (false positive:
+        # `echo 'pip install x'` fired). Require the verb to be at the head of
         # the segment (after wrappers/assignments) rather than anywhere in it.
         head = low.split()[0].rsplit("/", 1)[-1] if low.split() else ""
         if head in ("echo", "printf", "cat", "tee") and not _is_download_form(low):
             continue
         # A filter/reader whose ARGUMENTS include a pattern does not run the
-        # pattern. Measured false positive: `grep -n "pip install" README.md`
-        # and `grep -oE "(curl|wget|pip download)" log` both fired — the
-        # search TERM named a transfer, the command read a local file. Same
-        # family as the echo/printf case above: the words are quoted data.
+        # pattern: `grep -n "pip install" README.md` and
+        # `grep -oE "(curl|wget|pip download)" log` both fired as false
+        # positives — the search TERM named a transfer, the command read a
+        # local file. Same family as the echo/printf case above: the words are
+        # quoted data.
         if head in _LOCAL_READERS and not _is_download_form(low):
             continue
         if _is_download_form(low) or _is_transfer_tool(low):
@@ -531,8 +532,8 @@ class NetAwarenessGuard(Guard):
         # it needs to hear is "a refused address is not a missing fact; switch
         # axes before you call this unavailable".
         #
-        # Measured motivation: a trial spent all of its lookups on one refused
-        # host and then treated the requirement itself as unreadable, while the
+        # Motivation: a run spends all of its lookups on one refused
+        # host and then treats the requirement itself as unreadable, while the
         # same fact was reachable elsewhere from the same machine. The first
         # tier's advice had already been given and had already been read; what
         # was missing was the second tier.

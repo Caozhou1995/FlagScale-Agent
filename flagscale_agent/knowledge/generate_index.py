@@ -58,7 +58,7 @@ def generate_index_for_group(
     lines.append(f"# {group_name}")
     lines.append(f"# {group_config.get('description', '')}")
 
-    # Add source/commit info if available
+    # Add provenance info if available
     if sources:
         doc_paths = group_config.get("docs", [])
         if doc_paths:

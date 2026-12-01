@@ -120,7 +120,7 @@ def _id_list(ids) -> str:
 # SHORT and pointed: a plan that forbids twenty things is a plan whose author did
 # not decide what actually matters, and a long list is also unreadable at the
 # moment it matters (a decision point under time pressure). Eight is roughly what
-# measurably recurs across failing trials once the aggregate noise is removed.
+# measurably recurs across failing runs once the aggregate noise is removed.
 _MAX_FORBIDDEN = 8
 
 
@@ -436,8 +436,8 @@ _MISS_MARKERS = (
 # Sentences carrying a RESOLUTION marker describe a failure that was already
 # dealt with ("the earlier attempt failed; after fixing the root it then held").
 # They are skipped wholesale, at SENTENCE granularity: deleting the resolution
-# phrase from the whole text (the first attempt) left the bare "failed" behind and
-# wrongly blocked the honest hit — measured red in
+# phrase from the whole text (the first attempt) left the bare "failed"
+# behind and blocked the honest hit, which the test below pins:
 # tests/test_settle_rejects_half_miss.py::test_honest_hits_are_not_blocked.
 _MISS_EXEMPT = (
     "was fixed", "then held", "after fixing", "is no longer", "used to fail",
@@ -466,7 +466,7 @@ def _observed_reports_a_miss(observed: str) -> bool:
     # A resolution marker means "from here on". Everything BEFORE it describes a
     # failure that was already dealt with ("the earlier attempt failed; after
     # fixing the root it then held"), so scanning starts at the marker's own
-    # sentence. Exempting per-sentence instead was measured wrong: the split put
+    # sentence. Exempting per-sentence instead was observed wrong: the split put
     # "failed" and "after fixing" in different sentences, so the failure half was
     # still scanned and the honest hit was blocked.
     start = 0
@@ -710,7 +710,7 @@ class TaskPlan:
                 # Plan-level time ledger. `budget_sec` is the wall the agent was
                 # actually given (None when nobody injected one — never fabricate
                 # a deadline); `started` is when this plan was created so elapsed
-                # is measured from the planning moment; `reserve_sec` is the slice
+                # is observed from the planning moment; `reserve_sec` is the slice
                 # deliberately held back from steps for wrap-up/verification.
                 "time_budget": {
                     "budget_sec": self._budget_sec,
@@ -889,7 +889,7 @@ class TaskPlan:
                     # steps each "costing" the whole run, inflating the actual
                     # total by the step count — the ledger would then compare
                     # estimates against a fabricated baseline. The step's own
-                    # measured cost is genuinely unknown here, so record it as
+                    # observed cost is genuinely unknown here, so record it as
                     # unknown (None) and leave it out of the actual total
                     # instead of inventing a number.
                     step["started_at"] = now
@@ -1153,7 +1153,7 @@ class TaskPlan:
                     'outcome must be "hit", "miss" or "not_run"'
                 )
             # a "hit" whose own observed text reports a miss is a
-            # self-refuting settlement. Measured case:
+            # self-refuting settlement. Typical case:
             # the observation said "Half-hit, half-miss against the compound
             # statement" and was still settled as `hit`, so the plan's hit-rate
             # recorded a success the run did not have — and a compound

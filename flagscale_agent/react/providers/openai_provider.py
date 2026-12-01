@@ -63,7 +63,7 @@ class OpenAIProvider(LLMProvider):
         return kwargs
 
     # ── Recovery for thinking-vs-tool_choice rejections ──
-    # Some gateways (measured: tokenhub.baai.ac.cn, 2026-11-26) answer a
+    # Some anthropic-compatible gateways answer a
     # thinking+tool_choice combination with 400 "Thinking mode does not support
     # this tool_choice", and reject the STRING form with 500 "invalid Claude
     # tool_choice: cannot unmarshal string into Go value of type map" — i.e.

@@ -218,7 +218,7 @@ class MemoryWriteTool(Tool):
                     "Read the listed entries first (memory_read) before deciding."
                 )
 
-        # Two-phase confirm for DESTRUCTIVE supersedes (proposal eb7a59cb):
+        # Two-phase confirm for DESTRUCTIVE supersedes:
         # delete keys only after the caller has SEEN what is being deleted.
         if supersedes and not confirm:
             previews = []

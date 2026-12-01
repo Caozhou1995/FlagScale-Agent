@@ -249,17 +249,15 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
     # reading means the agent wrote the heading and skipped the probe. This is
     # still structural — it checks the two slots EXIST, not what they say.
     #
-    # SCOPE = the W3 SPAN, not one line. Measured (job 2026-11-10__10-44-55,
-    # 22 trials, 102 beat blocks): the previous form looked for the arrow on
-    # the FIRST line carrying the W3 label only, so the natural two-line write
+    # SCOPE = the W3 SPAN, not one line. A form that looks for the arrow on the
+    # FIRST line carrying the W3 label only refuses the natural two-line write
     #     W3 FRESH PROBE — python3 -m pytest tests/x.py -q
     #     4 passed in 0.61s; bar=all green; VERDICT=PASS
     # was refused (probe: `_review_labels_present` -> False, missing=
     # ["W3(need ...)"]; the same text joined onto one line -> True). The model
-    # then had to guess the accepted shape — its own words in that batch:
-    # "Maybe the backticks are the issue", "Let me try with plain ASCII arrow",
-    # i.e. four re-issues spent guessing a FORMAT while the reading was already
-    # there. So the span runs from the first W3-bearing line up to the next
+    # then has to guess the accepted shape (a backtick or arrow quibble) and
+    # re-issues the declaration, spending rounds on FORMAT while the reading was
+    # already there. So the span runs from the first W3-bearing line up to the next
     # line carrying ANY label (W0/W1/W2/W3/W4/RISK).
     #
     # BOUNDARY (kept deliberately): the span does NOT extend past the next
@@ -310,8 +308,8 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
     if "W3" not in missing and not w3_two_slots:
         missing.append("W3(need '<command> → <output>')")
 
-    # UNSET-FIELDS sub-slot (2026-11-16 user ruling: the beat must force the
-    # agent to THINK about an unset convention, not merely carry a W2 heading).
+    # UNSET-FIELDS sub-slot (the beat must force the agent to THINK about an
+    # unset convention, not merely carry a W2 heading).
     # STRUCTURAL, same boundary as W3: it asks whether the sub-label is
     # addressed inside the W2 span, never whether the answer is any good.
     # Two accepted forms, because "every field was pinned" is a legitimate
@@ -325,11 +323,10 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
         or re.search(r"\bunset\b[^\n]{0,40}\bnone\b", blob, re.I)
     )
 
-    # UNIT-FORMULA sub-slot (2026-11-16 user ruling, after raman-fitting went
-    # 3-for-3 wrong the same way). The reading block had already reported
-    # `unit or scale` as UNSET and listed the affected field — and the agent
-    # still shipped the raw axis value. Reporting an unset convention does not
-    # discharge it; the ARITHMETIC is what has to exist. So the same way
+    # UNIT-FORMULA sub-slot (same shape as UNSET-FIELDS, one axis over). The
+    # reading block can report `unit or scale` as UNSET and list the affected
+    # field — and the raw axis value still ships. Reporting an unset convention
+    # does not discharge it; the ARITHMETIC is what has to exist. So the same way
     # UNSET-FIELDS forces the field to be named, UNIT-FORMULA forces the
     # conversion to be written out with both readings' numbers.
     # STRUCTURAL, same boundary as W3/UNSET-FIELDS: it asks whether the
@@ -343,15 +340,15 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
         or re.search(r"\bunit\b[^\n]{0,20}\bnone\b", blob, re.I)
     )
 
-    # LIST-FLOOR sub-slot (2026-11-16, same shape as UNIT-FORMULA one task later).
-    # Measured on `large-scale-text-editing`: the statement enumerates exactly
-    # which commands a deliverable may contain; the agent read that enumeration
-    # as a CEILING ("nothing off-list"), shipped a file that never contained one
-    # of the listed items, and then ran a scan that *confirmed only the
-    # ceiling* -- so its self-test was green while the checker's set-membership
-    # test failed. This is raman's "reported the UNSET, did not discharge it"
-    # one level over: it reported the list and never probed each item against
-    # the delivered bytes. UNIT-FORMULA forces the arithmetic; LIST-FLOOR forces
+    # LIST-FLOOR sub-slot (same shape as UNIT-FORMULA).
+    # The statement enumerates exactly which commands a deliverable may contain;
+    # the agent reads that enumeration as a CEILING ("nothing off-list"), ships a
+    # file that never contains one of the listed items, and then runs a scan
+    # that *confirms only the ceiling* -- so its self-test is green while the
+    # checker's set-membership test fails. This is the UNSET-FIELDS shape one
+    # level over: the list was reported and never probed item by item against
+    # the delivered bytes.
+    # UNIT-FORMULA forces the arithmetic; LIST-FLOOR forces
     # the per-item exact-match probe.
     # STRUCTURAL, same boundary: it asks whether the sub-label was addressed,
     # never whether the chosen reading was right. "no allowlist in the
@@ -362,20 +359,20 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
         or re.search(r"\bno\b[^\n]{0,40}\benumerat", blob, re.I)
     )
 
-    # READBACK-STATE sub-slot (2026-11-16, third axis, after make-doom-for-mips
-    # shipped a frame object its OWN probe had created).
-    # Measured: the agent ran the deliverable itself to check it, which wrote the
-    # very file the checker waits on. The checker's wait loop is
+    # READBACK-STATE sub-slot (third axis: a probe that writes the very object
+    # the checker later reads).
+    # Running the deliverable itself to check it writes the very file the
+    # checker waits on. The checker's wait loop is
     # `while not <path>.exists()`, so a residue makes it fall through instantly,
     # kill the process before the expected line is printed, and then compare the
     # checker's expected image against a frame produced by a LONG-RUNNING demo
     # rather than the start-up screen. One leftover file failed two of three
     # assertions: one on content, one on TIMING. The agent's own self-test was
     # green because it only checked that the file was valid.
-    # This is the third instance of the same shape: raman reported an unset
-    # convention without discharging it; the list task reported an enumeration
-    # without probing each item; this one probed the artifact without asking
-    # whether the probe had CHANGED the object the checker later reads.
+    # Same shape as its siblings: an unset convention reported without being
+    # discharged; an enumeration reported without probing each item; here the
+    # artifact probed without asking whether the probe had CHANGED the object
+    # the checker later reads.
     # STRUCTURAL, same boundary: it asks whether the sub-label was addressed,
     # never whether the answer is right. "no shared read-back object" is a
     # legitimate no-op and must not be punished.
@@ -389,10 +386,10 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
         # "readback" is already covered, but "shared ... object" is not).
         or re.search(r"\bno\b[^\n]{0,40}\bshared\b[^\n]{0,30}\bobject\b",
                      blob, re.I)
-        # 2026-11-16 (sixth axis): the checker may reach a PRIVATE endpoint the
-        # statement never names. Measured: 11 losses on one task, the newest
-        # trial passing 3 of 4 assertions and failing only where the checker
-        # dials an address the statement left unset. This alternative accepts
+        # (sixth axis): the checker may reach a PRIVATE endpoint the statement
+        # never names. A deliverable can pass three of four assertions and fail
+        # only where the checker dials an address the statement left unset, and
+        # the loss repeats. This alternative accepts
         # the explicit COVERAGE declaration ("every address it could read") or
         # the explicit leave-empty declaration, so the axis can be discharged
         # rather than merely named.
@@ -401,21 +398,20 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
                      blob, re.I)
     )
 
-    # ABSENCE-AS-EVIDENCE sub-slot (2026-11-16, fourth axis, after one graded
-    # task shipped the wrong document while its own note had already computed the
-    # rival reading).
-    # Measured: the statement names a component whose behaviour is supplied by a
+    # ABSENCE-AS-EVIDENCE sub-slot (fourth axis: a wrong document ships while the
+    # agent's own note has already computed the rival reading).
+    # The statement names a component whose behaviour is supplied by a
     # registry shipped with the named library -- the reference invocation passes
     # a usage-typed argument that selects it. The agent inspected a DIFFERENT
     # artifact (the model repo's own config), found it silent about that
     # behaviour, and concluded the behaviour did not exist -- even though its own
     # note recorded that applying it changed the answer. One file's silence was
     # used as a negative observation about another component.
-    # This is the fourth instance of the same shape: raman reported an unset
-    # convention without discharging it; the list task read an enumeration
-    # without probing each item; the frame task probed the artifact without
-    # asking what state it left; this one INFERRED A NEGATIVE from an artifact
-    # that merely did not mention the subject.
+    # Same shape as its siblings, one turn further out: an unset convention
+    # reported without being discharged; an enumeration read without probing
+    # each item; an artifact probed without asking what state it left; here a
+    # NEGATIVE is INFERRED from an artifact that merely did not mention the
+    # subject.
     # STRUCTURAL, same boundary: it asks whether the sub-label was addressed,
     # never whether the inference was right. "no inference from silence" is a
     # legitimate no-op and must not be punished.
@@ -430,9 +426,9 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
                      blob, re.I)
     )
 
-    # DEFINING-FIELD sub-slot (2026-11-16, fifth axis, after a document-routing
-    # task filed one document under the wrong category).
-    # Measured: the consumer assigns each document a category by comparing it
+    # DEFINING-FIELD sub-slot (fifth axis: one document filed under the wrong
+    # category).
+    # The consumer assigns each document a category by comparing it
     # against a label set. The agent instead classified by a PROXY that correlates
     # with the category on most inputs -- the document carried a monetary total
     # and its line items summed to that total -- and that proxy happened to fire
@@ -440,11 +436,10 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
     # was mis-extracted; one boundary was decided from the wrong field, and the
     # error cascaded into three more assertions (a set difference, a second set
     # difference, and a row count).
-    # This is the fifth instance of the same shape: raman reported an unset
-    # convention without discharging it; the list task read an enumeration
-    # without probing each item; the frame task probed the artifact without
-    # asking what state it left; the retrieval task inferred a negative from
-    # silence; this one assigned a consumer-visible CATEGORY from a proxy that
+    # Same shape as its siblings: an unset convention reported without being
+    # discharged; an enumeration read without probing each item; an artifact
+    # probed without asking what state it left; a negative inferred from
+    # silence; here a consumer-visible CATEGORY is assigned from a proxy that
     # agrees on the easy majority and fails exactly at the boundary.
     # STRUCTURAL, same boundary: it asks whether the sub-label was addressed,
     # never whether the field chosen was the right one.
@@ -476,12 +471,12 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
                      blob, re.I)
     )
 
-    # STATED-VS-SHIPPED sub-slot (eighth axis). Measured on a task that went 0
-    # the same way across five generations of prompt clauses: the agent's own
-    # log STATED the missing constraint verbatim AND named that its own
-    # deliverable violated it -- then shipped the violating bytes anyway.
+    # STATED-VS-SHIPPED sub-slot (eighth axis). The same zero outcome recurs
+    # across successive generations of prompt clauses: the agent's own log
+    # STATES the missing constraint verbatim AND names that its own deliverable
+    # violated it -- then ships the violating bytes anyway.
     # Nothing in the review asked for that constraint's value ON THE DELIVERED
-    # FILE, and its self-check measured quantities the statement never
+    # FILE, and its self-check observed quantities the statement never
     # constrained, so it went green while the deliverable was wrong.
     # STRUCTURAL, same boundary as its siblings: it asks whether the statement
     # and the shipped value were both named and compared, never whether the

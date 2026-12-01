@@ -244,7 +244,7 @@ class ReviewerFeedbackGuard(Guard):
         )
 
     def accept_override(self, reason: str, ctx: GuardContext) -> bool:
-        """Release on ANY substantive reply (user directive 2026-10-28).
+        """Release on ANY substantive reply.
 
         The old contract demanded the reason cite a reviewer task_id AND the
         adjudication to persist successfully before release — measured on the

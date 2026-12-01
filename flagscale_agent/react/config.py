@@ -64,7 +64,7 @@ def _resolve_context_window(model: str) -> int:
     """Resolve context window for a model name, with prefix matching fallback."""
     if model in MODEL_CONTEXT_WINDOWS:
         return MODEL_CONTEXT_WINDOWS[model]
-    # Prefix match: e.g. "gpt-4o-2024-08-06" matches "gpt-4o"
+    # Prefix match: e.g. "gpt-4o-" matches "gpt-4o"
     for prefix, tokens in MODEL_CONTEXT_WINDOWS.items():
         if model.startswith(prefix):
             return tokens

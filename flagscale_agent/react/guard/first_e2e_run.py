@@ -157,7 +157,7 @@ class FirstE2eRunGuard(Guard):
     # How many times one rung may BLOCK before it hands back a non-blocking
     # demand. Two is enough to ask twice (the agent gets a second look after
     # fixing its reason) without letting an unsatisfiable form consume the
-    # rest of the trial. Measured 2026-10-26: 8 and 9 consecutive blocks.
+    # rest of the run. Consecutive blocks of 8 and 9 are the observed worst.
     _MAX_DENIALS = 2
 
     def __init__(self, stats_fn, task_text_fn=None):
@@ -179,8 +179,8 @@ class FirstE2eRunGuard(Guard):
         # Rungs whose release was ACCEPTED. A rung's block marks every crossed
         # threshold spent at fire time (`_fired`); only a rung the agent
         # actually released may stay spent. Without this set a rejected reason
-        # silently ends the checkpoint for the whole trial — the observed
-        # 2026-10-26 escape, where a single-turn task (no reset_turn) let one
+        # silently ends the checkpoint for the whole run — the observed
+        # escape, where a single-turn task (no reset_turn) lets one
         # prose sentence retire the 25% and 50% rungs forever.
         self._released: set[int] = set()
         # Threshold whose block is currently pending release (the one the
@@ -191,11 +191,12 @@ class FirstE2eRunGuard(Guard):
         self._denials: dict[int, int] = {}
     # The 75% block message demands the agent paste the command it ran against
     # the delivery artifact and the output it produced. A reason that only
-    # SAYS "I ran it" was the observed escape: without a check, prose released
-    # the gate in 133/134 losing trials. The release is therefore bound to
+    # SAYS "I ran it" is the failure form: without a check, prose is the only
+    # thing that releases the gate, and it did so in nearly every losing run.
+    # The release is therefore bound to
     # EVIDENCE the agent already produced: the pasted command must appear,
     # verbatim (normalized), in the text the agent itself emitted or read back
-    # during the trial (ctx.messages — the full history the kernel already
+    # during the run (ctx.messages — the full history the kernel already
     # hands to every guard; no new ledger, no LLM judge).
 
     @staticmethod
@@ -292,11 +293,11 @@ class FirstE2eRunGuard(Guard):
 
     # Tools whose ONLY purpose is to satisfy another guard's prerequisite.
     # Gating one of these behind a rung the agent can only clear by calling
-    # this tool is a closed loop: measured 2026-10-26 (write-compressor),
+    # this tool is a closed loop: observed in practice
     # `plan` blocked write_file ("call plan_create first"), `first_e2e_run`'s
     # 25% rung blocked plan_create ("a write must have EXECUTED this turn"),
     # and neither could ever run — 11 consecutive identical blocks while the
-    # agent reasoned "deadlock... circular" and burned 5% of the trial. A
+    # agent reasoned "deadlock... circular" and burned 5% of the budget. A
     # gate may never block the call that is its own prerequisite.
     _PREREQ_TOOLS = ("plan_create", "plan_update", "memory_write")
 
@@ -499,7 +500,7 @@ class FirstE2eRunGuard(Guard):
         # A gate must never block the call that is its own prerequisite. The
         # plan guard requires plan_create before any write, while the 25% rung
         # requires a write before anything else — gating plan_create here makes
-        # the two mutually unsatisfiable (measured deadlock, see _PREREQ_TOOLS).
+        # the two mutually unsatisfiable (observed deadlock, see _PREREQ_TOOLS).
         # These tools cannot land the deliverable, so letting them through
         # costs the checkpoint nothing: the write it asks for is still demanded
         # on the very next call.
@@ -543,12 +544,11 @@ class FirstE2eRunGuard(Guard):
         # A real landing answers EVERY rung, including the 75% one. The 75%
         # question is "have you run the thing you are about to ship?" — but a
         # run needs the artifact to exist first, and gating the landing on a
-        # run of the not-yet-landed artifact is a closed loop. Measured cost of
-        # missing this (2026-10-26, gpt2-codegolf): the first write landed a
-        # 1200-byte skeleton, every APPEND that would have completed it was
-        # blocked 9 times on the 75% rung, the agent diagnosed it itself
-        # ("guards keep blocking appends") and died at 91% budget with the
-        # skeleton still the deliverable. So: progress evidence releases.
+        # run of the not-yet-landed artifact is a closed loop. The cost of
+        # missing this: the first write lands a 1200-byte skeleton, every APPEND
+        # that would have completed it is blocked 9 times on the 75% rung, and
+        # the run dies at 91% budget with the skeleton still the deliverable.
+        # So: progress evidence releases.
         if self._has_write_evidence(ctx):
             self._release(thr)
             self._denials.pop(thr, None)

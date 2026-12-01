@@ -121,11 +121,10 @@ class ShellJobsWaitGuard(Guard):
         # satisfy it is to make the cap only marginally smaller than the timeout —
         # `timeout=320, return_early_after=300` passes the old test while blocking
         # for 300s, which is the same idle sitting this guard exists to stop.
-        # Measured (train-fasttext, 2026-11-12): every wait carried such a cap and
-        # every one of them blocked for ~the full timeout —
-        # `<=120s/early 100s` blocked 102.8s, `<=260s/early 240s` blocked 258.3s,
-        # three waits totalling 446.4s against 168.9s of actual LLM work (72.5% of
-        # the agent's active time spent doing nothing).
+        # A margin-only cap does not work: every wait carries such a cap and
+        # still blocks for ~the full timeout — `<=120s/early 100s` blocks ~103s
+        # and `<=260s/early 240s` blocks ~258s, so most of the agent's active
+        # time is spent doing nothing.
         early = _coerce_int(ctx.tool_args.get("return_early_after"))
         if early is not None and 0 < early <= _MAX_WAIT_SEC:
             return None

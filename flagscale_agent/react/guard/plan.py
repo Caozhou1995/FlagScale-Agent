@@ -150,8 +150,9 @@ class PlanGuard(Guard):
             # No completion-time gate. Completing without a plan is intentionally
             # NOT blocked: the old NON-OVERRIDABLE completion block livelocked weak
             # models (they neither reliably override nor plan_create, so the loop
-            # burned MAX_CONSECUTIVE_COMPLETION_BLOCKS and auto-killed the task →
-            # reward 0). Enforcement moved earlier to write_file, where forcing a
+            # burned MAX_CONSECUTIVE_COMPLETION_BLOCKS and auto-killed the task
+            # with zero progress). Enforcement moved earlier to write_file, where
+            # forcing a
             # plan is actionable instead of punitive.
             return None
 

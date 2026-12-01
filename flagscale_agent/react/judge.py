@@ -857,10 +857,10 @@ TASK STATEMENT:
     #: language+domain task with no shape to key off, so it crosses this boundary
     #: and never a regex in the guard.
     #:
-    #: The measured loss this exists for: a task said only "make sure X satisfies
+    #: The observed loss this exists for: a task said only "make sure X satisfies
     #: the vendor's requirements". A real clause of that standard never entered
     #: the agent's checklist, so a self-check that passed every stated clause
-    #: still failed the grader. The agent HAD read the requirement and then
+    #: still failed the checker. The agent HAD read the requirement and then
     #: dropped it on a guess about whether it would be checked. The point of
     #: asking for these separately is to make the requirement an OBLIGATION with
     #: a recorded disposition instead of a thought that can evaporate.

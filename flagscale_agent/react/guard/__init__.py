@@ -59,7 +59,7 @@ class GuardContext:
     assistant_text: str = ""
 
     # Reasoning ("thinking") text of the CURRENT LLM iteration. Since
-    # 2026-11-28 reasoning is ALSO persisted into history as a `thinking`
+    # reasoning is ALSO persisted into history as a `thinking`
     # content block, so earlier turns' reasoning can be re-read from `messages`;
     # this field is just the current iteration's slice (the kernel publishes it
     # on deps.last_thinking_text and _build_ctx copies it here), which saves a
@@ -533,7 +533,7 @@ class GuardRegistry:
                 # have to guess WHICH clause of the template block it tripped. The
                 # template lists every sub-rule; without this the agent re-fires the
                 # same declaration and burns budget in a guess-retry loop. The slug
-                # describes the agent's OWN declaration — no task/grader information.
+                # describes the agent's OWN declaration — no task/checker information.
                 reason_tag = (
                     _REASON_DIAGNOSTIC.format(reason=surfaced.reason)
                     if surfaced.reason else ""
@@ -572,9 +572,8 @@ class GuardRegistry:
                         # already spent one refusal on it: tell the guard so its
                         # escape valve can count. Without this, a rung that is
                         # always the LOWER-ranked partner in a cascade never
-                        # accumulates denials — measured 2026-10-26
-                        # (write-compressor): first_e2e_run's 25% rung was
-                        # surfaced 11 times as `also_failing` beside the plan
+                        # accumulates denials — a rung can be surfaced
+                        # repeatedly as `also_failing` beside the plan
                         # guard, so its _MAX_DENIALS valve never fired and the
                         # pair stayed deadlocked until the wall-clock ran out.
                         # Only blocks count: an inject was never refused.

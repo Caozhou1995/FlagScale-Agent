@@ -611,7 +611,7 @@ class StartupGuard(Guard):
         # Audit reviewer: a minutes-long, read-only child whose ONLY job is to
         # read a snapshot and append findings. The startup ceremony (backup
         # override round-trip + non-overridable research gate + probe rules)
-        # would burn its whole wall on ritual — measured: a 165s reviewer died
+        # would burn its whole wall on ritual — observed: a 165s reviewer died
         # at timeout having produced zero findings, its log showing the first
         # three turns spent satisfying this pipeline instead of reading. The
         # stamp is set by reviewer_audit.make_spawn_fn on the child env.

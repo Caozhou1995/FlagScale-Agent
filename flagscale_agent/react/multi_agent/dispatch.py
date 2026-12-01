@@ -64,7 +64,7 @@ NOTE_CAP = 180
 # SPAWN_FAILED notes keep the FULL error: a spawn error is exactly the
 # bounded content the parent must READ to fix its next call — clipping it
 # to the summary cap hides later obligations and the escape-hatch advice
-# (measured: a reviewer contract error listing 3 obligations was cut at
+# (a reviewer contract error listing 3 obligations was cut at
 # obligation 1, so a caller who fixed obligation 1 could never learn 2
 # existed and rationally gave up). These errors are harness-written, not
 # worker prose, so the no-text-wall rule does not apply to them.

@@ -52,13 +52,11 @@ from . import Guard, GuardContext, GuardVerdict
 # the session dir, and the inject points at that exact path. The agent then does
 # a bounded `read_file` instead of an impossible archaeology.
 #
-#   · NO truncation (user directive 2026-11-28): every entry is written in FULL
-#     and every entry is kept. Storage is cheap, and a head-only slice silently
-#     destroys exactly what this file exists for — long reasoning states its
-#     CONCLUSION at the END (measured on real sessions: the decision line
-#     "Approach: parse G1 moves ... let's write a script" sits past char 1200),
-#     so a head cap turns the recall back into a guess. The earlier
-#     "decisions are stated up front" assumption is disproved, not assumed away.
+#   · NO truncation: every entry is written in FULL and every entry is kept.
+#     Storage is cheap, and a head-only slice silently destroys exactly what this
+#     file exists for — long reasoning states its CONCLUSION at the END (a
+#     decision line such as "Approach: parse G1 moves ... let's write a script"
+#     sits past char 1200), so a head cap turns the recall back into a guess.
 #   · The file can therefore grow large. That is what thinking_search exists
 #     for: it locates entries by keyword and returns ONE entry's full text, so
 #     the reader never has to slurp a multi-MB file into context.
@@ -227,7 +225,7 @@ _RENDER_PROBE = (
     "print('render-ok')\n"
 )
 
-# Round-trip stability probe: a MEASURED (not requested)
+# Round-trip stability probe: an OBSERVED, unrequested
 # observation for structured-text deliverables. For a file whose extension
 # maps to a stdlib parser, the probe parses the file, re-serializes it with
 # the SAME library's canonical serializer, and compares bytes:
@@ -287,9 +285,10 @@ _ROUNDTRIP_PROBE = (
 
 # Extensions the round-trip probe understands (kept in sync with _ROUNDTRIP_PROBE).
 # HTML is deliberately ABSENT: the stdlib has no lossless HTML canonicalizer and
-# binding a third-party parser as the canonical oracle would name a grader
-# parser inside a harness module (the no-grader-oracle-leak constraint) — for
-# HTML, not measurable is the honest verdict.
+# binding a third-party parser as the canonical oracle would name the checking
+# parser inside a harness module (the no-oracle-leak constraint: harness code
+# must not embed the evaluator's parser) — for HTML, not measurable is the
+# honest verdict.
 _ROUNDTRIP_EXTS = (
     ".json", ".yaml", ".yml", ".toml", ".xml", ".csv",
 )
@@ -300,7 +299,7 @@ _ROUNDTRIP_EXTS = (
 # MINIMAL BENIGN instance of each consumed type, RUN the program on it in a
 # throwaway dir, and report a per-type verdict: PRESERVED / MODIFIED /
 # NOT-IDEMPOTENT / CRASH. Targets the class where benign clean files are
-# altered. Advisory-only; silent when not a transform. No grader parser is
+# altered. Advisory-only; silent when not a transform. No external parser is
 # named; only the program's OWN output bytes are used.
 _PROGRAM_INPUT_ARG = "sys.argv[1]"
 # Total wall budget for ONE program-output probe (all types) so a hanging
@@ -343,9 +342,9 @@ _STDERR_TAIL_CHARS = 400
 # WHY this exists ALONGSIDE the workspace delta: the delta walks os.getcwd()
 # only. That is right for a deliverable in the task workspace, and wrong for
 # the shape an agent actually uses while it ITERATES — writing a generator
-# script to /tmp and running it. Measured: a task that spent 16 minutes
-# writing /tmp/*.py received ZERO post-edit reminders, and its first reminder
-# arrived only when the final deliverable was written with write_file. The
+# script to /tmp and running it. A run that spends its whole time writing
+# /tmp/*.py receives ZERO post-edit reminders, and its first reminder arrives
+# only when the final deliverable is written with write_file. The
 # decision that was lost (a required field dropped from the generator) was
 # made during exactly that unwatched stretch.
 #
@@ -557,10 +556,10 @@ _MAX_SNAPSHOT_FILES = 8000
 
 # Roots that are NEVER a task workspace: walking them records runtime/vendor
 # state (containerd json, procfs, package trees) as if it were the deliverable.
-# Measured 2026-11-28: a shell call issued from `/` made cwd == "/", the walk
-# visited the whole root filesystem and the effect branch reported
+# The structural failure: a shell call issued from `/` makes cwd == "/", the
+# walk visits the whole root filesystem and the effect branch reports
 # /run/containerd/io.containerd.runtime.v2.task/.../config.json (11666 bytes) as
-# a changed artifact — pure noise, and my own size line amplified it into the
+# a changed artifact — pure noise, and the size line amplifies it into the
 # agent's context. A task workspace is a directory with the task's files in it,
 # never one of these.
 _SNAPSHOT_NEVER_ROOTS = frozenset({
@@ -575,7 +574,7 @@ def _is_workspace_root(root):
     """True only for a directory that could plausibly hold THIS task's files."""
     # Check the path AS GIVEN first: on usrmerge distros /lib and /bin are
     # symlinks into /usr, so realpath alone would resolve them past the refusal
-    # list and walk a system tree. Measured: /lib realpaths to /usr/lib.
+    # list and walk a system tree (/lib realpaths to /usr/lib).
     raw = os.path.normpath(root)
     if raw in _SNAPSHOT_NEVER_ROOTS or raw.startswith(_SNAPSHOT_NEVER_PREFIXES):
         return False
@@ -798,8 +797,8 @@ class PostEditFarEndGuard(Guard):
         result = (ctx.tool_result or "").lstrip()
         # A guard-blocked edit NEVER landed, yet the surrounding advisory
         # stream may still print "[Post-edit] ... edited" — the false-success
-        # header that hid a real loss (a 5-edit parallel batch where cold read
-        # showed 0 of 5 landed). When the kernel's block marker is present,
+        # header that hid a real loss (a parallel batch of 5 edits where a cold
+        # read showed 0 of 5 landed). When the kernel's block marker is present,
         # swap the usual far-end hint for a MANDATORY cold re-read demand.
         if result.startswith("[BLOCKED BY GUARD]"):
             path = str(ctx.tool_args.get("path") or "").strip()
@@ -968,9 +967,9 @@ class PostEditFarEndGuard(Guard):
         # written as "5000 bytes", "5 KB" or "under 4000 chars" can all be
         # compared without a conversion step.
         #
-        # WORDING CONSTRAINT (measured): three pre-existing tests pin the
-        # contract "when the type check could not run, the inject must contain
-        # NO 'measured now' text" (test_no_check_type_has_no_measurement_line,
+        # WORDING CONSTRAINT: three tests pin the contract "when the type
+        # check could not run, the inject must contain no size/measurement
+        # line" (test_no_check_type_has_no_measurement_line,
         # test_subprocess_timeout_falls_back_to_plain_reminder,
         # test_non_structured_type_has_no_roundtrip_line). This line reports a
         # DIFFERENT observation — the file's size always exists, so it is not a
@@ -1170,7 +1169,7 @@ class PostEditFarEndGuard(Guard):
                 if render_failure:
                     return render_failure
             # after the validity check PASSes, a structured
-            # text file ALSO gets the measured round-trip stability probe.
+            # text file ALSO gets the observed round-trip stability probe.
             # Advisory only — a DIFFERS verdict is an observation (the
             # consumer may normalize), never a gate. The validity line is
             # KEPT: the two measurements are independent observations

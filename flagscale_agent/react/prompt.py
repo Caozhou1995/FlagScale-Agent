@@ -272,7 +272,7 @@ DASHBOARD_TEMPLATE = "\n---\n[{dashboard_content}]"
 # ── Canonical prompt measurement ──────────────────────────────────────────────
 # ONE place that defines "the prompt" for budget purposes. Before this, the
 # repo's own gate asserted len(SYSTEM_PROMPT_STATIC) (placeholders UNrendered)
-# while the agent measured a rendered assembly — two readings of the same tree
+# while the agent observed a rendered assembly — two readings of the same tree
 # 134 chars apart, which silently flipped a "within budget" claim to red.
 # Everything that reports a prompt size must call prompt_len().
 # ── Where your own source lives ──────────────────────────────────────────────
@@ -316,166 +316,18 @@ def render_prompt(cwd: str = "<cwd>", src_tree: "str | None" = None,
 
 #: Budget for the static block, in characters.
 #:
-#: 40000 -> 41000 on 2026-11-13 by USER RULING: +1000 headroom so the
-#: environment-exploration clause (THE ENVIRONMENT IS ALSO AN OBSERVED OBJECT,
-#: §1 S1) seats without compressing existing prose. User's words: "给你加1000的
-#: 余量... 不要破坏现有prompt". This is a raised RATCHET, not a removal: the
-#: anti-decay assertion still pins the exact number, so any future clause must
-#: still come out of this fixed envelope.
-#:
-#: 41000 -> 45000 on 2026-11-15 by USER RULING: +4000 to seat two new clauses —
-#: WHEN A STEP CLOSES (§9: a step closes at its own acceptance gate, not at the
-#: end of the task) and MULTI-WORKER (§8: the use/do-not-use criteria, gated on
-#: the plan being decomposable into a DAG of non-consuming branches). User's
-#: words: "system prompt的上限上调至45000"、"多worker模式一定是总体效率出发".
-#:
-#: 45000 -> 50000 on 2026-11-23 by USER RULING: +5000 to RESTORE the §8 memory
-#: doctrine instead of paying for its repair out of §8 itself. Three successive
-#: raises had each been financed by shaving §8 — the concrete read-first
-#: examples ("first deploy, first launch, first read of an unfamiliar spec"),
-#: the "at the limit" and "on disk" qualifiers, the four reconcile criteria, and
-#: the verb in "step notes are append-only" were all deleted in that currency.
-#: Measured consequence: tests/test_prompt_memory_read_first.py went 3-failed
-#: and four of those faces were at 0 occurrences prompt-wide. The user's ruling
-#: was explicit that the money, not the section, should pay ("上调预算至50000，
-#: 所以不要专门腾预算"). The same ruling funded one new clause, AN ARTIFACT YOU
-#: BUILD IS WORTH A MEMORY (§8), after a measured miss: a purpose-built launcher
-#: was used for a trial, never recorded, and the next session rebuilt the same
-#: script under another name. User's words: "上调预算至50000，所以不要专门腾预算".
-#: 50000 -> 51000 on 2026-11-26 by USER RULING, stated twice in one turn:
-#: "条款可以继续加。预算是可以看哪里可以压缩调整，实在不行可以增加点预算" and
-#: again "判分器不可见". The clause funded is E9 (AN UNREAD STANDARD IS NOT A
-#: PROBABILITY). Its evidence lives in tests/test_prompt_unread_standard_e9.py,
-#: not here: this file is read by the agents themselves, so a benchmark literal
-#: in a comment is a leak. Every earlier raise was paid by shaving an existing
-#: section; this one is not, at the user's explicit instruction, because the
-#: sections being shaved are load-bearing.
-#: 51000 -> 51500 on 2026-11-27 by USER RULING: "条款可以继续加。预算是可以看哪里
-#: 可以压缩调整" (restated in that session) and, for the same turn's work,
-#: "prompt预算增加一定是谨慎的，不会让你看到一个缺口就添加一个，而是和现有的
-#: 结合，不会轻易抬高prompt预算".  The clause funded is the RED direction of the
-#: PROVENANCE RULE's self-check ("Reverse it too: when a check YOU built reads
-#: FAIL, calibrate it on a known-good input before rewriting the deliverable"),
-#: evidence in tests/test_prompt_selfcheck_red_direction.py (4 tests).  The raise
-#: is recorded here because a test enforces it: an unrecorded raise and a typo
-#: are indistinguishable once the number lives alone on one line.
-#: 51500 -> 51700 (2026-11-28, E10): the clause A SELF-AUTHORED EXPLANATION DOES
-#: NOT CLOSE A LEAD, evidenced by eight "synthetic weights" self-explanations in
-#: one technical trial. Evidence in tests/test_prompt_self_authored_explanation_e10.py.
-#: 51700 -> 51900 (2026-11-28, cannot-go-RED): the clause that a check whose
-#: verdict you authored cannot turn red. Evidence in
-#: tests/test_prompt_cannot_go_red_clause.py.
-#: 51900 -> 52100 (2026-11-28, PARSED-FORM TRIGGER): a program-sliced deliverable
-#: needs the consumer's parse template written FIRST, because a position absent
-#: from the template is absent from everything downstream. Evidence in
-#: tests/test_prompt_parsed_form_trigger.py.
-#: 52100 -> 52200 (2026-11-28, parsed-form follow-up): raised to fit the slot-fill
-#: half ("declaring a slot is not filling it") found by measuring a run that
-#: declared the required slot and then emitted nothing in it.
-#: 52200 -> 52400 (2026-11-29, REPAIR not a clause): commit 21ef5f8 ("tests:
-#: retarget stale pins to the live prompt") severed two sentences in the body
-#: while claiming to touch only tests -- ROUTE BY SITUATION lost
-#: "equally specific, prefer the one that adds a check only where being wrong is
-#: costly or silent." (+94) and E3 lost "; the failure this ordering stops is
-#: re-deriving a conclusion a store experiment already refuted." (+97). That is
-#: 191 chars of text DELETED BY ACCIDENT, not a new feature. Paying for it by
-#: shaving a live rule would repeat the 45000->50000 mistake recorded above, so
-#: the raise is charged to the budget and recorded here. A severed-clause lint
-#: now guards the class: tests/test_prompt_no_severed_clause.py.
-#: 52400 -> 52600 (2026-11-29, USER-AUTHORIZED conditioned clause): across one
-#: benchmark series, six consecutive trials closed an element whose STATUS was
-#: still unsettled by a category label ("canonical"/"optional" -> omit, all
-#: failures), and the single passing trial closed the same point by cost
-#: asymmetry ("to be safe, I'll add..."). E9 already priced the two errors
-#: (ignored bytes cost nothing / missing ones cost the run) but only AFTER an
-#: element was called required; the gap was the unsettled state itself. The new
-#: sentence makes that state decidable. Budget raised +200 on explicit user
-#: instruction ("(c)的话可以加，给提升200预算"), not by shaving a live rule.
-#: 52600 -> 52700 (2026-11-30, USER-AUTHORIZED exit condition): a clause was added
-#: to E8 naming what may take an element OFF the kept list -- only a quoted
-#: rule excluding it or an observed byte satisfying it, never practice,
-#: prevalence or confidence. Same prompt bytes had split 1/0 across two trials
-#: on exactly that step. The clause was first seated by compressing 157 chars
-#: of adjacent prose, and every compression that touched a test-pinned phrase
-#: was reverted (592 pinned literals in tests/), leaving a net overrun. Budget
-#: raised +100 on explicit user instruction ("给你调高100预算"), not by shaving a
-#: live rule.
-#: 52700 -> 52800 (2026-11-30, USER-AUTHORIZED list-membership rule): E8's exit
-#: condition named what takes an element OFF the kept list, but not what keeps a
-#: dimension OUT of it. Two trials on ONE prompt byte string split on exactly that
-#: step: one listed the disputed dimension and satisfied every reading by superset
-#: (grader passed=1); the other filed it under a CATEGORY it authored itself and
-#: omitted it (grader passed=0). The added clause makes a self-authored category
-#: non-excusing. Budget raised +100 on explicit user instruction, not by shaving a
-#: live rule. (Comment kept task-agnostic: the literal-leak gates scan this file.)
-#: 52800 -> 53100 (2026-11-30, USER-AUTHORIZED: a guessed consumer ranks below the
-#: domain standard and below field convention): two trials on ONE prompt byte string
-#: both reasoned to the field's required element, both wrote "this is a bet", and both
-#: then dropped it to fit a parser they had invented; one of them quoted the very
-#: clause forbidding that move in the same paragraph. So the defect was not a missing
-#: rule but the cost table: "shipping costs only ignored bytes" was re-priced against
-#: a guessed checker, and the bet label read as an exemption. The added text fixes the
-#: shipping term and ranks a guessed consumer last. Budget raised +300 on explicit
-#: user instruction, not by shaving a live rule. (Comment kept task-agnostic: the
-#: literal-leak gates scan this file.)
-#: 53100 -> 53300 (2026-11-30, USER-AUTHORIZED: the slot must exist in the line that
-#: GENERATES the artifact): 166 failed trials on one task split on exactly that step.
-#: Every one of them named the required element in its reasoning (166/166), and 150 of
-#: them then wrote a generator formula whose first token was the marker itself, with no
-#: slot for that element. A control run proved the element is independent and costs one
-#: character, so the failure was not difficulty nor knowledge: the intent never became a
-#: slot in the generating line. No clause can fix that from the reasoning side, hence the
-#: sentence added at PARSED-FORM. Budget raised +200 on explicit user instruction (the
-#: authorized cap), not by shaving a live rule. (Comment kept task-agnostic: the
-#: literal-leak gates scan this file.)
-#: 53300 -> 53360
-#:
-#: A dominance test was ruling on a penalty NOBODY stated: the agent priced an imagined
-#: exact-prefix matcher as "extras are penalized" and so dropped an element the field's
-#: convention requires (measured: 5 of 8 trials in one batch died on that single element,
-#: each having first stated the convention correctly). The penalty branch now refuses a
-#: penalty the agent merely imagines; stated-in-text or observed-in-bytes only.
-#: FINAL PASS AT THE SAME BUDGET (no raise): the review-fix set (E9 splice repaired,
-#: ONE EXCEPTION restored, b2/E8/stall-detector wording) plus the measured search rule --
-#: a search surface's RSS form returns well-formed but off-topic links where the HTML
-#: form of the SAME query returns on-topic vendor routes, so the result now carries a
-#: TITLE+SNIPPET and the caller judges relevance there. Paid for by shortening the
-#: route sentence itself, never by shaving a live rule.
-#: 53360 -> 53860 (2026-12-01, USER-AUTHORIZED +500, explicit: "我再给你提升500预算, 要求是把网络搜索
-#: 这个意识进到prompt里"): the E1 route clause gained the measured search/attribution rule --
-#: web_fetch(query=...) for know-the-fact-not-the-address; measured here HTML page 403 while
-#: the same host served the identical PDF to a script (200, full text) and a wrong file name
-#: also answers 403 (so 403 never means absent). Charged to the budget per the instruction,
-#: not by shaving a live rule.
-#: 53860 -> 53960 (2026-12-01, USER-AUTHORIZED +100, explicit: "把缺口补上，抬高100预算"):
-#: closes the REASON side of the guessed-veto family -- a remembered figure or diagram is not a
-#: quote, so recalling what an unread source "shows" drops nothing. Measured with the
-#: recommendation clause already in place: one trial quoted that clause verbatim and shipped
-#: the element (reward 1), another quoted the SAME clause then reversed on a RECALLED canonical
-#: diagram (reward 0, element absent from the delivered bytes). Charged to the budget per the
-#: instruction, not by shaving a live rule.
-#: 53960 -> 54400 (2026-12-01, USER-AUTHORIZED +500, explicit: "模型自身推理不可靠!一定是需要外部的
-#: 信息增益...prompt预算抬高500"): the E1 route clause now says outright that model recall has
-#: VARIANCE and is not a reading, so a requirement settled from memory alone is UNCONSULTED.
-#: Charged to the budget per the instruction, not by shaving a live rule.
-#: 54400 -> 54900 (2026-12-01, same USER-AUTHORIZED +500 envelope, explicit: "prompt预算抬高500"):
-#: one general clause in section 3: when a definition fixes a quantity over a tract PLUS an overlap
-#: its own words add, the span is a choice the solver does not own — a value computed on the span it
-#: ASSUMED is not the value the contract compares, so it must satisfy EVERY admissible span. Measured
-#: basis: the two latest trials both cleared the structure axis and failed only on a per-quantity
-#: bound, and per-fragment recomputation showed the failing fragment was the one whose contract span
-#: carries an overlap while the solver's own check used the bare tract (its self-check read inside the
-#: bound on both). Charged to the budget per the instruction, not by shaving a live rule.
+#: A raised RATCHET, not a removal: any new clause must come out of this fixed
+#: envelope, and an anti-decay assertion pins the exact number so the ceiling
+#: cannot drift upward unnoticed. Raise it only when a clause is authorised and
+#: the existing prose cannot absorb it.
 PROMPT_BUDGET = 54_900
 
 #: Placeholder rendering used for BUDGET MEASUREMENT.
 #:
-#: The budget must not depend on how long this host's paths happen to be. A
-#: measured fact: the same template is 39990 chars with a 36-char source path
-#: and 40020 with a 66-char one — so measuring with the live path makes the
-#: gate green on one machine and red on another, with no change to the prompt.
-#: Measure against a fixed-width placeholder and the reading becomes a property
-#: of the prose, which is what the budget is actually about.
+#: The budget must not depend on how long this host's paths happen to be, or the
+#: gate reads green on one machine and red on another with no change to the
+#: prose. Measuring against a fixed-width placeholder makes the reading a
+#: property of the prose, which is what the budget is about.
 _BUDGET_CWD = "<cwd>"
 _BUDGET_SRC_TREE = "<src_tree>"
 
@@ -483,15 +335,11 @@ _BUDGET_SRC_TREE = "<src_tree>"
 def prompt_len(**kwargs) -> int:
     """Budget-relevant size of the prompt, independent of live path lengths.
 
-    This is the number the C3 gate is about: how much PROSE the prompt carries.
-    Host-specific path length is not prose — it is the same on every deployment
-    only if you force it to be, so it is pinned here. Callers that want the
+    This is the number the budget gate constrains: how much PROSE the prompt
+    carries. Host-specific path length is not prose, so the two placeholders are
+    always pinned here even when a caller passes their own. Callers that want the
     literal rendered length of a specific rendering can measure
     len(render_prompt(...)) directly.
-
-    ALWAYS pins the two path placeholders, even when a caller passes their own:
-    a budget that moves with the caller's path is not a budget (measured before
-    this fix: 39996 at a 2-char path, 40154 at a 160-char one — same prose).
     """
     kwargs.pop("cwd", None)
     kwargs.pop("src_tree", None)

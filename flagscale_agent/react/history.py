@@ -114,7 +114,7 @@ def _has_tool_use(msg: Dict[str, Any]) -> bool:
 
 
 #: Injected as the tool_result content when an assistant tool_use never received
-#: one. MEASURED (2026-11-27, official api.deepseek.com/anthropic): a tool_use
+#: one. OBSERVED ( official api.deepseek.com/anthropic): a tool_use
 #: whose immediately-following message is not a tool_result makes EVERY later
 #: request fail with HTTP 400
 #:   "messages.N: `tool_use` ids were found without `tool_result` blocks

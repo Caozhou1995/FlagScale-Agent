@@ -42,7 +42,7 @@ _PROCESS_HEALTH_TIMEOUT_SECS = 5
 
 # Max characters of command output returned to the caller. A chatty build
 # (compile, make -j, pip) can emit hundreds of MB in seconds; returning it all
-# as ONE observation floods the LLM context (measured: 200k trivial lines =
+# as ONE observation floods the LLM context (200k trivial lines =
 # 7.7 MB ≈ 1.9M tokens) and grows memory unbounded. We keep the HEAD (command
 # echo, config, early errors) and the TAIL (final errors, exit status, result
 # summary) — the two regions that actually carry signal — and drop the middle,

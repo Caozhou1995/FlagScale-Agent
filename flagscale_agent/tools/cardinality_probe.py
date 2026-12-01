@@ -142,7 +142,7 @@ def recover_rows(delivered, observed, ang_tol=1e-3):
         u = np.asarray(u, dtype=float)
         if float(np.max(np.abs(Dunit @ u))) >= 1.0 - ang_tol:
             continue  # already covered by a delivered row
-        # NOTE (measured): the kink point does NOT pin the normal's sign -- a kink
+        # NOTE (observed): the kink point does NOT pin the normal's sign -- a kink
         # always lies ON the hyperplane, so u.point equals -(offset), whose sign is
         # unrelated to the row's sign (a 10:10 split in a controlled check). It does
         # not matter here: the graded criterion is a per-ELEMENT RATIO test, which is

@@ -36,7 +36,7 @@ _BLOCKED_SCHEMES = frozenset({"file", "ftp", "gopher", "dict", "ldap", "tftp"})
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 # Vendor hosts answer 403 to a default/agent User-Agent and 200 to a browser
-# one (measured repeatedly on 2026-12-01). This is the UA every surface uses.
+# one (observed repeatedly). This is the UA every surface uses.
 _BROWSER_UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -195,7 +195,7 @@ class WebFetchTool(Tool):
                 # first transport-level failure: a 403 through the bypass is a
                 # far more actionable reading than "the proxy refused", and
                 # raising the first error hid the 403 branch entirely
-                # (measured: a 403 page reported as PROXY_REFUSED with no
+                # (a 403 page reported as PROXY_REFUSED with no
                 # document-route hint).
                 if isinstance(second, requests.HTTPError) and second.response is not None:
                     raise second
@@ -208,7 +208,7 @@ class WebFetchTool(Tool):
             )
 
     def _sibling_mirror(self, url: str):
-        """Fetch the same path on a sibling vendor domain (measured to work).
+        """Fetch the same path on a sibling vendor domain.
 
         Measured 2026-12-01 on a vendor host: its HTML pages answered 403
         while the IDENTICAL path on the vendor's country domain answered 200,
@@ -334,7 +334,7 @@ class WebFetchTool(Tool):
             surfaces = _search_surfaces(str(query))
             if not surfaces:
                 return "[WEB_SEARCH_BLOCKED] empty query"
-            # A search surface can answer 200 with an EMPTY feed (measured), so
+            # A search surface can answer 200 with an EMPTY feed (observed), so
             # one empty result is a reading about that surface, not about the
             # fact. Try the next surface before reporting no results.
             tried, last = [], None
@@ -371,7 +371,7 @@ class WebFetchTool(Tool):
             # Site IS reachable — it answered with an HTTP status. A 403/407 is
             # a refusal (bot-block, auth, proxy denial), not an outage. Saying
             # "the network is unavailable" here taught a solver to declare the
-            # whole network dead on a 403 (2026-11-01 graded run: the proxy
+            # whole network dead on a 403 (the proxy
             # tunnel refused one vendor host → the agent concluded "Network is
             # blocked" and never tried a diagnostic again).
             code = e.response.status_code if e.response is not None else "?"
@@ -583,7 +583,7 @@ def _search_surfaces(query: str):
     qs = quote_plus(q)
     primary = _search_endpoint(q)
     out, seen = [], set()
-    # Order matters and it was measured backwards: the RSS feed (`format=rss`)
+    # Order matters and it was observed backwards: the RSS feed (`format=rss`)
     # is the most reliable TRANSPORT (200 every time) but the least reliable
     # RESULT — for one query it returned 8 unrelated Chinese portals while the
     # plain HTML page of the SAME query returned 12 on-topic routes, including
@@ -591,7 +591,7 @@ def _search_surfaces(query: str):
     # receives titles/snippets it can judge; the feed forms remain as fallbacks
     # for when the HTML form is bot-blocked.
     #
-    # `mkt=en-US&setlang=en` is not cosmetic (measured 2026-12-01): the plain
+    # `mkt=en-US&setlang=en` is not cosmetic: the plain
     # HTML form without it answered with Chinese dictionary entries for an
     # English technical query (baike/iciba/eudic pages for the word "golden"),
     # and the SAME query with the market pinned returned the vendor's real

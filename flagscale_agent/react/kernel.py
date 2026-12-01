@@ -68,7 +68,7 @@ class KernelDeps:
     # Reasoning text of the CURRENT LLM iteration, set by the kernel right after
     # each response is appended. It exists because a guard needs the reasoning of
     # the iteration that just ran without re-scanning history for it: since
-    # 2026-11-28 the provider ALSO persists reasoning as a `thinking` content
+    # the provider ALSO persists reasoning as a `thinking` content
     # block (see anthropic_provider.format_assistant_message), so older turns'
     # reasoning CAN be read back from `messages` — this field is the cheap
     # pointer to the LATEST one, not the only route to reasoning. Overwritten
@@ -106,9 +106,10 @@ class AgentKernel:
     # long before max_iter.
     MAX_CONSECUTIVE_COMPLETION_BLOCKS = 5
     #: Char length of ONE thinking block above which the long-thinking
-    #: self-check nudge fires (0 disables). Empirical, not tuned: over 1179
-    #: measured real thinking blocks the distribution is p50=1838, p75=5949,
-    #: p90=16790 chars, so 6000 fires on the longest ~25% only — long enough
+    #: self-check nudge fires (0 disables). Empirical, not tuned: over a large
+    #: sample of typical real thinking blocks the distribution is p50=1838,
+    #: p75=5949 p90=16790 chars, so 6000 fires on the longest ~25% only — long
+    #: enough
     #: for a chain to have accumulated a conclusion worth re-reading, rare
     #: enough to stay interruptive instead of becoming background noise.
     LONG_THINKING_NUDGE_CHARS: int = 6000
@@ -123,18 +124,15 @@ class AgentKernel:
     # structurally unreachable, because that constraint declares a prose-only
     # reply illegal (providers/base.py docstring) while 10.5 of the prompt
     # orders the agent to "EMIT THE MARKER IN A TEXT-ONLY RESPONSE, no tool
-    # call in it at all". Measured on kv-store-grpc trial UNKgJ4N
-    # (jobs/2026-11-05__06-48-27): 900.18s budget -> arm_thr 58.34% -> forced
-    # for the last 375.0s; 126 assistant rounds, ALL 126 carried tool_use,
-    # text-only rounds = 0, literal [TASK_COMPLETE] in content = 0 — while 29
-    # rounds' thinking said "emit the marker now, text-only" (all 29 after the
-    # first TimeBudget injection; 0 of the 27 before it). Control:
-    # pypi-server (182.39s, never reached the arm point) closed with a
-    # single ['text'] block ending in [TASK_COMPLETE] — the only trial in the
-    # batch that emitted the marker. So the marker was not withheld by the
-    # model; it was unavailable at the request layer.
-    # The original permanent arming was not wrong in intent: prose alone was
-    # measured to burn the wall to zero bytes on disk. The fix keeps that
+    # call in it at all". Under permanent arming EVERY round carries tool_use
+    # and no round is text-only, so a literal [TASK_COMPLETE] can never
+    # appear even while the model's own reasoning says to emit it: the marker
+    # is withheld at the request layer, not by the model. A turn that leaves
+    # the arm point unforced closes normally with a single ['text'] block
+    # ending in [TASK_COMPLETE], which shows the exit is available whenever
+    # the constraint is not applied.
+    # The permanent arming was not wrong in intent: prose alone burns the
+    # wall to zero bytes on disk. The fix keeps that
     # pressure but makes it SELF-LIMITING — force one round, release the next.
     # Worst case the agent still gets an action every two rounds (the anti-
     # burn property), and within two rounds it always has a legal opening to
@@ -154,26 +152,20 @@ class AgentKernel:
     # Degenerate-repeat loop breaker. The counters above bound the number of
     # CONTINUATIONS, but they are reset on several paths (a tool call, a
     # cap-retry, an empty-output retry), so a stream that keeps REGENERATING
-    # THE SAME FEW TEXTS can outlive every counter: observed on a real trial as
-    # a PERIOD-4 cycle ("Let me write the file." / "Let me write the content." /
-    # "Let me write it." / "OK.") repeated 405 times — 1600+ log lines, zero
-    # tool calls, no deliverable written. A count-based cap cannot see that, and
-    # neither can an adjacency check (a period-4 cycle never repeats back to
-    # back — verified: an e2e run with adjacency-only detection ran to
-    # max_continuations without firing). What DOES see it is the DIVERSITY of
+    # THE SAME FEW TEXTS can outlive every counter: a PERIOD-4 cycle of filler
+    # phrases ("Let me write the file." / "Let me write it." / "OK.") repeated
+    # hundreds of times produces log lines, zero tool calls, no deliverable. A
+    # count-based cap cannot see that, and neither can an adjacency check (a
+    # period-4 cycle never repeats back to back). What DOES see it is the DIVERSITY of
     # the recent window: W consecutive tool-free responses drawn from at most
-    # DISTINCT_MOST distinct texts is a dead loop. Measured on the real
-    # trajectory (tee'd log grouped into responses by blank-line separation:
-    # 9907 responses, 627 distinct overall, but the degenerate region drawing
-    # from only 8 filler phrases — "Let me write it." x2320, "Let me write the
-    # content." x2310, "Let me write the file." x2309, "OK." x1153, plus four
-    # "OK, writing…" variants): DISTINCT_MOST=6 over a 12-response window fires
-    # at response #470 of that log (~5% in), while genuine work introduces new
-    # distinct texts every few steps and stays far above the bound. Calibrated
-    # on the real log AND on a uniform-cycle stress case (a balanced 8-phrase
-    # cycle is the same dead loop but a 12/6 window sees 8 distinct and misses
-    # it): 16/8 fires on both, fires on the real log at response #482 of 9907
-    # (~4.9%), and still never fires on genuine work with 16+ distinct texts.
+    # DISTINCT_MOST distinct texts is a dead loop. A genuine process
+    # introduces new distinct texts every few steps and stays far above the
+    # bound, while a dead loop keeps drawing from a handful of filler phrases
+    # ("Let me write it." / "OK." and a few variants), so the window separates
+    # the two populations. The window must span a whole cycle: 12/6 catches a
+    # short period but a balanced 8-phrase cycle shows 8 distinct texts inside
+    # a 12-response window and is missed; 16/8 spans that cycle and still never
+    # fires on genuine work, which carries 16+ distinct texts.
     # 0 disables.
     DEGENERATE_REPEAT_WINDOW_CALLS = 16
     DEGENERATE_REPEAT_DISTINCT_MOST = 8
@@ -184,15 +176,15 @@ class AgentKernel:
     # Text-only-streak convergence: a filler loop need NOT saturate a single
     # call — the model can emit many SHORT text-only calls in a row ("Let me
     # go." / "OK." / "Writing."), none near the token ceiling, and never
-    # saturating (observed: 25 API calls, only 1 saturated, the rest <4k
-    # tokens, filling the whole wall). From this consecutive-text-only count
+    # saturating (most such calls stay well under the ceiling yet together fill
+    # the whole wall). From this consecutive-text-only count
     # on (with NO tool executed in between), the kernel DROPS the accumulated
     # no-action text from history and injects the same HARD convergence
     # directive the saturation path uses. 0 disables it.
     TEXT_ONLY_STREAK_HARD_AT = 6
     # Auto-append fallback (honest hand-back): the whole ladder above only
-    # re-prompts, so a model that NEVER self-corrects burns the entire wall
-    # (observed: every round ends "no stop signal" and the loop continues).
+    # re-prompts, so a model that NEVER self-corrects burns the entire wall:
+    # every round ends "no stop signal" and the loop continues.
     # From this many consecutive tool-free, signal-free responses on, the
     # kernel ends the turn ITSELF by appending a harness-side
     # [NEED_USER_INPUT] — deliberately NOT a fabricated [TASK_COMPLETE],
@@ -248,9 +240,9 @@ class AgentKernel:
         # means "this executed" and first_e2e_run.py reads it as evidence, so a
         # blocked entry there would forge progress. This list exists so an
         # auditor can distinguish "never attempted" from "attempted and blocked":
-        # Audit #83's central finding rested on one shell call that a guard
-        # swallowed, visible only because the guard banner happened to be the
-        # record. Reset per turn with the execution ledger.
+        # a shell call a guard swallowed leaves no other trace unless the
+        # guard banner happened to be the record. Reset per turn with the
+        # execution ledger.
         self._blocked_tool_calls: list[dict] = []
         # Live per-turn iteration counter, updated at the TOP of every loop
         # iteration so a consumer INSIDE the turn (a guard asking "how many
@@ -263,39 +255,33 @@ class AgentKernel:
     # wall-clock accumulates across consecutive think round-trips with NO tool
     # call between them, the kernel aborts the stream and injects a convergence
     # nudge. Keyed on TIME since the last tool call — never on one stream's
-    # token size, which is how six individually-legal streams spent ~620s with
-    # zero state produced (write-compressor v11/v12). 240s ≈ the elapsed gap
-    # between the observed rungs (159s + 112s) so the intervention lands after
-    # the second legal stream, not the first.
-    # Measured across 7 trials (job 12-14-17): per-round latency p50 is 3-16s, and
-    # the agent produces many SHORT idle gaps (3-8 round streaks, 36-141s total)
-    # rather than one long absence. A 240s/3-round floor therefore left the gate
-    # silent in 6 of 7 runs even though no-tool round-trips were 49% of all LLM
-    # time (2018s of 4122s). 90s over the 2-round floor matches the observed
-    # median shape; the cap budget plus the exhausted escape valve keep it bounded.
+    # token size, which lets many individually-legal streams burn the wall with
+    # zero state produced. 240s ≈ the elapsed gap between consecutive legal
+    # streams, so the intervention lands after the second stream, not the first.
+    # Per-round latency is a few seconds to a few tens of seconds, and the
+    # agent produces many SHORT idle gaps (3-8 round streaks, tens of seconds
+    # to ~140s total) rather than one long absence. A 240s/3-round floor
+    # therefore left the gate silent in most runs even though no-tool
+    # round-trips were about half of all LLM time. 90s over the 2-round floor
+    # matches the median shape in practice; the cap budget plus the exhausted
+    # escape valve keep it bounded.
     IDLE_THINK_INTERVAL_SEC = 90
     # Minimum consecutive no-tool round-trips before the idle gate may fire.
     IDLE_THINK_MIN_ROUNDS = 2
-    # SET TO 2048 on 2026-11-15 by USER DIRECTIVE ("达到一次上限后把收敛预算
-    # 调整成 2048"), after the same 3-tier A/B measured on write-compressor
-    # (same task, n4k4, only this constant differing):
-    #   128  -> job 2026-11-12__14-02-25: DEADLOCK. 4/4 trials ended with exactly
-    #           1 tool call, 0 write_file, whole-run generation 94-1010 tokens,
-    #           cap-retry climbing to 38-50. 128 tokens is below the minimum
-    #           "think + emit a tool call" unit, so the model can never reach the
-    #           `if not tool_calls` escape branch and is locked in a truncate loop.
-    #   1024 -> job 2026-11-12__12-42-20: 3W/1L, tools 5-16, gen 2347-10258.
-    #   2048 -> job 2026-11-12__14-15-26: 1W/3L, tools 1-13, gen 162-8427;
-    #           write_file appeared in 3/4 trials (vs 0/4 at 128).
-    # 1024 vs 2048 reward is Fisher p=0.486 (n=4, power 0.37) — NOT
-    # distinguishable, so neither is "better" on this evidence; the hard
-    # finding is only that 128 is broken (0/4 write_file). 2048 is chosen
-    # because a stream cut below the "think + emit a tool call" unit is the
-    # failure this constant exists to prevent, and 2048 keeps more headroom
-    # above that unit while staying inside the measured-safe band.
-    # Re-test all three only with >=15 trials per arm.
+    # Convergence budget for a squeezed thinking stream. Too small a floor is
+    # the failure this constant exists to prevent:
+    #   128 tokens is below the minimum "think + emit a tool call" unit, so the
+    #           model can never reach the `if not tool_calls` escape branch and
+    #           is locked in a truncate loop (deadlock: 1 tool call, 0
+    #           write_file, cap-retry climbing without bound).
+    #   1024 -> only a few write_file calls, generation in the low thousands.
+    #   2048 -> write_file reached in most runs.
+    # 2048 is chosen because a stream cut below the "think + emit a
+    # tool call" unit is the failure this constant exists to prevent, and 2048
+    # keeps more headroom above that unit while staying inside the
+    # operationally safe band. Compare arms only with >=15 runs per arm.
     THINKING_SQUEEZE_TOKENS = 2048
-    # Half-life ladder (user directive, 2026-11-22): the escalation used to jump
+    # Half-life ladder: the escalation used to jump
     # STRAIGHT to the 2048 floor the first time it armed, so a model that needed
     # only a nudge lost 8x of its configured budget in one step. Instead walk
     # DOWN from the configured thinking_budget — b/2, b/4, b/8 ... — and stop at
@@ -368,7 +354,7 @@ class AgentKernel:
         # Cap-escalation streak: consecutive runtime-cap trips in THIS turn that
         # were answered with more pure thinking. Reset per turn.
         self._cap_text_streak = 0
-        # Squeeze override (user directive, 2026-10-30): when set to a positive
+        # Squeeze override: when set to a positive
         # token count, the agent's next stream(s) run with the thinking cap
         # SQUEEZED to this budget instead of the configured thinking_budget.
         # Set by the HARD STOP rung (below); cleared when a write/edit finally
@@ -439,15 +425,14 @@ class AgentKernel:
                     break
 
                 # ── Endgame posture (structural, not prose) ──
-                # Measured failure (trial 4CHXYAh, 2026-10-30): a 900s budget,
-                # 5 tool calls total, and in the final 19 seconds the model
-                # wrote "I must bank NOW" and spent them deliberating HOW to
-                # call write_file vs shell — the turn died at 100% with zero
-                # bytes on disk. Prose checkpoints (the soft guard's 90%
-                # block) only gate OBSERVATION calls; nothing structurally
-                # constrains pure reasoning, and reasoning is exactly what
-                # the endgame burns. So from >= 85% of budget spent to the
-                # end of the turn, EVERY remaining request is constrained
+                # Failure mode: given a 900s budget with only
+                # a handful of tool calls total, the model spends the final
+                # seconds deliberating HOW to call write_file vs shell and the
+                # turn dies at 100% with zero bytes on disk. Prose checkpoints
+                # (the soft guard's 90% block) only gate OBSERVATION calls;
+                # nothing structurally constrains pure reasoning, and reasoning
+                # is exactly what the endgame burns. So from >= 85% of budget
+                # spent to the end of the turn, EVERY remaining request is constrained
                 # the same way the cap-escalation ladder constrains a
                 # runaway thinker: the next stream must carry a tool call
                 # (prose-only is not a legal completion) and its thinking
@@ -458,8 +443,7 @@ class AgentKernel:
                 # reasoning on record scores zero no matter how good the
                 # reasoning was.
                 #
-                # Stream-boundary arithmetic (measured on a long graded run,
-                # 2026-10-31): the arm point is checked HERE, at the
+                # Stream-boundary arithmetic: the arm point is checked HERE, at the
                 # top of the loop, but the 85% crossing usually happens while
                 # a thinking stream is ALREADY in flight — that stream is
                 # unforced and only ends when its own in-stream wall
@@ -467,8 +451,9 @@ class AgentKernel:
                 # endgame window after 85% is 135s < 240s, so NO stream
                 # boundary ever lands inside the window: the forced call is
                 # attached to a stream that dies at the wall with the tool
-                # call never reached (observed: 🔧=0 across the whole trial,
-                # 92% nudge printed 9s before death). The fix is to arm
+                # call never reached: a 900s budget leaves an endgame window
+                # after 85% of 135s < 240s, so NO stream boundary ever lands
+                # inside the window. The fix is to arm
                 # EARLY ENOUGH that a stream boundary is guaranteed before
                 # the wall: the arm threshold must be pulled earlier by the
                 # stream wall as a share of budget, i.e.
@@ -493,10 +478,10 @@ class AgentKernel:
                     # SELF-LIMITING arming (see ENDGAME_RELEASE_EVERY): force
                     # one round, then release one, so the turn always retains a
                     # legal text-only opening in which the marker can be
-                    # emitted. Permanent arming made the exit unreachable —
-                    # measured, kv-store-grpc UNKgJ4N: 126/126 rounds carried
-                    # tool_use, 0 text-only, 0 literal [TASK_COMPLETE], while
-                    # 29 rounds' thinking said "emit the marker now, text-only".
+                    # emitted. Permanent arming makes the exit unreachable:
+                    # every round then carries tool_use and none is text-only,
+                    # so the model's own "emit the marker now, text-only"
+                    # decision can never become a literal [TASK_COMPLETE].
                     _endgame_rounds += 1
                     _release = (
                         self.ENDGAME_RELEASE_EVERY > 0
@@ -555,8 +540,8 @@ class AgentKernel:
 
                 try:
                     # ── Structural channel enforcement ──
-                    # Text nudges ("MUST emit a tool call") have been measured
-                    # to produce compliance TALK and then another full stream
+                    # Text nudges ("MUST emit a tool call") produce compliance
+                    # TALK and then another full stream
                     # of reasoning: the directive is acknowledged and ignored
                     # because prose is still a legal completion. When the
                     # escalation ladder has given up on wording, it sets this
@@ -569,7 +554,7 @@ class AgentKernel:
                     # force_tool: the kernel sets it on ITSELF (L711) but the
                     # agent reads getattr on the AGENT instance (L2418) — two
                     # different objects, so an instance attribute never
-                    # crosses. Measured (round 6 regex-chess trial SbvVjVR):
+                    # crosses. Symptom: cap#3 prints "0 token cap"
                     # cap#3 printed "0 token cap" (cap_budget=0 branch) even
                     # though the HARD STOP rung had fired — the override was
                     # set on the kernel and lost. Forwarding it as a call
@@ -578,7 +563,7 @@ class AgentKernel:
                     self._thinking_cap_override = None
                     # The fallback lambda must FORWARD kwargs: a 2-arg lambda
                     # makes the 3-arg forced call raise TypeError and the
-                    # degrade branch silently drops the constraint (measured:
+                    # degrade branch silently drops the constraint (symptom:
                     # flag set, request still prose-only). provider.chat_stream
                     # accepts force_tool, so forwarding keeps both paths live.
                     _call = d.call_llm_fn or (
@@ -667,13 +652,13 @@ class AgentKernel:
                 d.last_thinking_text = response.get("thinking") or ""
 
                 # ── Long-thinking self-check nudge ─────────────────────────
-                # MEASURED MOTIVATION — read this before changing the wording.
+                # MOTIVATION — read this before changing the wording.
                 # The agent's own reasoning is ALREADY in its context (persisted
-                # as content-block thinking; 303 of 305 session logs carry it),
-                # so this is not a visibility fix. What is measured is that a
+                # as content-block thinking), so this is not a visibility fix.
+                # The failure is structural: a
                 # LONG monolithic chain keeps its own earlier conclusion and
                 # later drops a requirement it had just stated: on one assembly
-                # task, 167 of 167 failing trials had stated the rule, and 81%
+                # task, 167 of 167 failing runs had stated the rule, and 81%
                 # then overrode it with an argument about what a guessed
                 # consumer would accept. A one-line interruption placed after
                 # such a chain, BEFORE the next tool runs, asks for the one
@@ -682,7 +667,7 @@ class AgentKernel:
                 #
                 # Injection rides append_advisory_fn, which appends to the most
                 # recent tool_result (never a fresh user message) and scrolls
-                # out with it — measured contract, same channel as every guard.
+                # out with it — contract, same channel as every guard.
                 if (self.LONG_THINKING_NUDGE_CHARS > 0
                         and len(d.last_thinking_text or "")
                         >= self.LONG_THINKING_NUDGE_CHARS):
@@ -751,9 +736,9 @@ class AgentKernel:
                             was_thinking_capped = False
                         # ── Idle think-interval gate (cumulative, not per-stream) ──
                         # The convergence machinery above is keyed on ONE stream's
-                        # TOKEN size (cap budget / saturation). Measured failure
-                        # (write-compressor, v11 job 02-33-28 and v12 03-12-08):
-                        # 73% of the log and ~620s of wall clock were spent in SIX
+                        # TOKEN size (cap budget / saturation). The gap that
+                        # leaves: a large share of the log and of the wall clock
+                        # can be spent in SIX
                         # separate think round-trips, each under the 16384-token
                         # cap, with ZERO tool calls between them — the first file
                         # write landed at 76% of the budget. Every stream was
@@ -766,8 +751,8 @@ class AgentKernel:
                         # NOTE: the idle think-interval decision is made in the
                         # tool-free block ABOVE, before this empty-output branch.
                         # It lives there because a tool-less response WITH visible
-                        # text must also be judged (measured: 218.4s / 30,284
-                        # tokens in one such round-trip, gate 100% inert). The
+                        # text must also be judged (a single such round-trip can
+                        # consume a large time and token budget, leaving the gate inert). The
                         # counter (_idle_think_rounds), the re-arm
                         # (_last_toolcall_ts) and the budget (_cap_retries) are
                         # therefore owned exclusively by that block; duplicating
@@ -780,8 +765,8 @@ class AgentKernel:
                         # event as a runtime thinking cap (a stream hit the
                         # ceiling), but `thinking_capped` is only ever set by
                         # providers that surface it -- an anthropic-compat
-                        # endpoint does not (observed: 0 cap trips across a
-                        # whole trial whose single call reported ↓65,536).
+                        # endpoint does not (it reports no cap trip even when a
+                        # single call runs the whole output budget out).
                         # Without this, the saturation fell into the
                         # "reasoning produced content" branch, which re-injects
                         # the FULL ~20k-token reasoning with a RESUME directive
@@ -802,12 +787,11 @@ class AgentKernel:
                         # failure — the model still produced (thinking) output
                         # and each retry is already bounded by the cap itself
                         # (~cap_budget thinking tokens per call). Budgeting it
-                        # like a genuine empty output killed real runs: e.g.
-                        # Observed: cap fired 4x in one turn,
-                        # retries 1/3..3/3 exhausted the shared budget, and the
-                        # 4th cap-trip stopped the trial (reward 0) with the
-                        # full solution design sitting in the discarded
-                        # reasoning. Cap-retries get their own generous counter
+                        # like a genuine empty output is wrong: a shared budget
+                        # then lets the earlier cap-retries exhaust it, so the
+                        # next cap-trip ends the turn with the full solution
+                        # design sitting in the discarded reasoning. Cap-retries
+                        # get their own generous counter
                         # (per turn) instead of the 3-strike empty budget.
                         cap_retries = getattr(self, "_cap_retries", 0)
                         empty_retries = getattr(self, "_empty_output_retries", 0)
@@ -819,12 +803,12 @@ class AgentKernel:
                             # over and over ends the turn.
                             if intra_retries >= 4:
                                 # A staircase exhausted by pure degeneration must
-                                # still LAND what was already derived. Measured
-                                # (polyglot-c-py, 2026-11-10 job 00-11-22): the
+                                # still LAND what was already derived. The failure
+                                # shape: the
                                 # four recoveries fired 1/4..4/4 inside 8 minutes
-                                # — far under the 900s wall — and the turn ended
+                                # — far under the wall — and the turn ended
                                 # at 3 tool calls with the deliverable never
-                                # written; reward 0 despite a 0.955 historical win
+                                # written; a zero score despite a high historical win
                                 # rate. So the last rung is not "give up": it
                                 # forces ONE write-through round (same mechanism
                                 # the cap branch uses at L721), and only ends the
@@ -844,12 +828,10 @@ class AgentKernel:
                                     result.stop_reason = "intra_degenerate_max_retries"
                                     break
                             self._intra_degen_retries = intra_retries + 1
-                            # ARM THE STRUCTURAL CHANNEL ON THE FIRST RUNG.
-                            # Measured (2026-11-10 batch 10-44-55): the
-                            # 4/4-only arm below NEVER fired in practice —
-                            # gpt2-codegolf and llm-inference-batching both
-                            # stopped degenerating at recovery 1/4 and went
-                            # back to prose. A prose nudge ("demanding a
+                            # ARM THE STRUCTURAL CHANNEL ON THE FIRST RUNG: a
+                            # 4/4-only arm never fires in practice, because the
+                            # stream usually stops degenerating at recovery 1/4
+                            # and goes back to prose. A prose nudge ("demanding a
                             # tool call") is not a structural signal: the
                             # next request stayed a legal prose-only
                             # completion. Same asymmetry the cap branch
@@ -867,14 +849,14 @@ class AgentKernel:
                                 result.stop_reason = "thinking_cap_max_retries"
                                 break
                             self._cap_retries = cap_retries + 1
-                            # Escalating cap recovery. Measured failure
-                            # (write-compressor v12.2, 2026-10-26 04-03-20,
-                            # trial EK83dj8): the in-stream wall-clock cap DID
-                            # fire (two 325.3s/316.6s pure-thinking streams cut),
+                            # Escalating cap recovery. The failure
+                            # shape:
+                            # the in-stream wall-clock cap DID
+                            # fire (pure-thinking streams cut at their wall),
                             # but the ONE-SHOT convergence nudge was ignored —
                             # the model re-read the same 53KB reasoning and spent
                             # another 316.6s thinking, ending the turn with ZERO
-                            # tool calls and no deliverable (verifier 3 failed).
+                            # tool calls and no deliverable (checker 3 failed).
                             # The saturation path below already carries the fix
                             # (bounded recap + repeat counter + HARD STOP); this
                             # endpoint never trips `was_saturated` (out_tok stays
@@ -882,8 +864,7 @@ class AgentKernel:
                             # has to be driven by the cap count itself.
                             self._cap_text_streak = getattr(self, "_cap_text_streak", 0) + 1
                             # ── ARM THE STRUCTURAL CHANNEL HERE TOO ─────────
-                            # Measured failure (write-compressor, 2026-11-09
-                            # 22:56 batch, trial H8KxFia): this branch ran 7
+                            # Failure mode: this branch ran 7
                             # times ("cap-retry 1/4/5/7" + idle-retry 2/3/6)
                             # and EVERY one of them produced ↓0 output tokens:
                             # the warning alone re-ran a full stream that was
@@ -929,8 +910,7 @@ class AgentKernel:
                             # Do NOT reproduce the degenerate text: it is pure
                             # filler and re-sending it invites the same loop.
                             # Demand one concrete tool call instead.
-                            # Measured failure (write-compressor, 2026-10-25
-                            # 12-16-04 batch): the model had ALREADY drafted the
+                            # Failure mode: the model had ALREADY drafted the
                             # full encoder (~2000 chars) inside the aborted
                             # thinking stream, then spent 4300+ lines in a 4-line
                             # cycle ("Let me write / OK / I'll write the file /
@@ -1014,20 +994,18 @@ class AgentKernel:
                                 _cap_n = getattr(self, "_cap_text_streak", 1)
                                 _cap_tail = thinking_text[-4000:] if len(thinking_text) > 4000 else thinking_text
                                 # Pure-thinking streams (no visible text) are the
-                                # one population the soft rung never converted:
-                                # round 7 (regex-chess RK7GQoK, 2026-10-29) —
-                                # cap-retry 1 soft nudge -> 172.5s more pure
-                                # thinking (idle-retry 2 fired only after 372s
-                                # tool-free) -> 240.3s more thinking; 612s = 68%
-                                # of the 900s budget burned in 3 zero-output
-                                # retries before the structural rung arrived.
+                                # one population the soft rung never converts:
+                                # each retry buys another long stretch of pure
+                                # thinking, so several zero-output retries can
+                                # burn most of the budget before the structural
+                                # rung arrives.
                                 # This branch is reached ONLY when the stream
                                 # carried no visible text, so upgrading the FIRST
                                 # cap here costs the cooperative-model headroom
                                 # nothing (a model that responds to a nudge emits
                                 # visible text and never re-enters this branch).
                                 # Wording alone was already judged insufficient
-                                # by the measured-failure note in the rung-1
+                                # by the failure note in the rung-1
                                 # comment itself; arm the structural channel now.
                                 self._force_tool_next = True
                                 self._thinking_cap_override = self._next_squeeze_budget()
@@ -1038,17 +1016,16 @@ class AgentKernel:
                                     # full stream thinking. Reasoning is not
                                     # converging -- cut it off and demand the
                                     # cheapest state-producing action.
-                                    # The wording alone has been measured to
-                                    # fail: the model acknowledges "I must act"
+                                    # The wording alone is not enough:
+                                    # the model acknowledges "I must act"
                                     # and then emits another full stream. So
                                     # the wording is paired with a STRUCTURAL
                                     # constraint on the next request: prose is
                                     # no longer a legal completion, only a tool
                                     # call is.
                                     self._force_tool_next = True
-                                    # Squeeze the thinking budget (user
-                                    # directive, 2026-10-30): the structural
-                                    # tool_choice constraint has been measured
+                                    # Squeeze the thinking budget: the structural
+                                    # tool_choice constraint is
                                     # toothless on this endpoint — the server
                                     # forces thinking ON, and the client-side
                                     # caps abort the stream during that forced
@@ -1094,9 +1071,8 @@ class AgentKernel:
                                     #
                                     # A menu ("either call a tool ... or write
                                     # your answer") leaves the model free to keep
-                                    # deriving, and measured trajectories show it
-                                    # does: a cap that merely ADVISES action is
-                                    # followed by another full stream of the same
+                                    # deriving, and a cap that merely ADVISES
+                                    # action is followed by another full stream of the same
                                     # reasoning. The directive therefore names ONE
                                     # mandatory class of action and makes the
                                     # artifact-on-disk the default, not an option.
@@ -1155,8 +1131,7 @@ class AgentKernel:
                         self._cap_retries = 0
                         self._intra_degen_retries = 0
                         # CAP TEXT STREAK deliberately does NOT reset here.
-                        # Measured (round-2 rerun 2026-10-29 19-12-23,
-                        # regex-chess__nqvTfjB): cap #1 -> first-rung bounded
+                        # The failure it prevents: cap #1 -> first-rung bounded
                         # recap -> the model ran ONE `ls` (visible output) and
                         # resumed deriving; cap #2 then found the counter reset
                         # by that `ls`, so it served the SAME first-rung recap
@@ -1430,9 +1405,9 @@ class AgentKernel:
                                 # a prevented call leaves a durable
                                 # record OUTSIDE the execution ledger. Without it,
                                 # "attempted and blocked" and "never attempted"
-                                # are indistinguishable downstream (Audit #83's
-                                # central finding rested entirely on one blocked
-                                # shell call that happened to survive as a banner).
+                                # are indistinguishable downstream: only a
+                                # blocked call's own banner would otherwise show
+                                # that it was prevented rather than never tried.
                                 self._blocked_tool_calls.append({
                                     "name": tc.get("name", ""),
                                     "guard": getattr(verdict, "guard_name", "") or "",
@@ -1513,14 +1488,15 @@ class AgentKernel:
                         # Cap-escalation streak: cleared ONLY by evidence of
                         # progress — a successful state-producing call — not by
                         # any visible output (see the note at the cap reset).
-                        # Measured: one inspection command between two caps is
-                        # what kept the HARD STOP rung unreachable.
+                        # One inspection command between two caps is not
+                        # progress, which is what kept the HARD STOP rung
+                        # unreachable.
                         if (
                             _name in self.FORBIDDEN_EDIT_TOOLS
                             and not str(_err).startswith("Error executing tool:")
                         ):
                             self._cap_text_streak = 0
-                            # Squeeze release (user directive): a write/edit
+                            # Squeeze release: a write/edit
                             # has finally produced state on disk — restore the
                             # normal thinking budget so later reasoning is not
                             # artificially starved.
@@ -1606,8 +1582,8 @@ class AgentKernel:
                 # A round whose every call was BLOCKED produced no state, so it
                 # is an idle round-trip like any other: run the same gate the
                 # tool-free branch uses. Without this, a run of blocked
-                # round-trips is invisible to the gate (measured: 8 round-trips,
-                # 1 executed call, ~300s in one turn, zero nudges).
+                # round-trips is invisible to the gate: a run of blocked
+                # round-trips inside one turn trips no nudge at all.
                 if blocked_indices and len(blocked_indices) == len(tool_calls):
                     _idle_state = self._idle_nudge(response, d, result)
                     if _idle_state == "exhausted":
@@ -1734,8 +1710,8 @@ class AgentKernel:
         # text re-feeds the very reasoning we are asking it to stop.
         _think = response.get("thinking") or ""
         _tail = _think[-4000:] if len(_think) > 4000 else _think
-        # Second and later idle nudge: wording alone has been measured to
-        # produce "I must act" followed by another full stream of reasoning, so
+        # Second and later idle nudge: wording alone is not enough — it
+        # produces "I must act" followed by another full stream of reasoning, so
         # pair the wording with a STRUCTURAL constraint on the next request --
         # prose stops being a legal completion. The first nudge stays advisory
         # so a genuinely stuck-but-cooperative model is not jammed.
@@ -1743,11 +1719,11 @@ class AgentKernel:
         if _structural:
             self._force_tool_next = True
             # Pair the structural constraint with a SQUEEZE, same as the
-            # cap ladder: force_tool alone was measured toothless on this
+            # cap ladder: force_tool alone is toothless on this
             # endpoint (the server forces thinking ON and the client-side
             # caps abort the stream during that forced thinking before any
-            # tool call is reached) — round 7 regex-chess idle-retry 2 set
-            # force_tool and the next stream still burned 240.3s of pure
+            # tool call is reached). Arming force_tool without a squeeze
+            # leaves the stream burning its whole wall clock in pure
             # thinking. Without the budget squeeze the structural wording
             # never reaches the model as an enforced constraint.
             self._thinking_cap_override = self._next_squeeze_budget()

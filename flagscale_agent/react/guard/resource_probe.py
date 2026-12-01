@@ -260,7 +260,7 @@ def _effective_cpu(cgroup_root: str) -> tuple[float | None, str]:
         candidates.append(float(len(cpus)))
     if not candidates:
         # No constraint file readable. nproc is the only ceiling available:
-        # reported as an ESTIMATE (upper bound), never as a measured constraint.
+        # reported as an ESTIMATE (upper bound), never as an observed constraint.
         if nproc is not None and nproc > 0:
             est = float(nproc)
             return est, ("; ".join(parts)

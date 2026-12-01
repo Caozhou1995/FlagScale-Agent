@@ -357,7 +357,7 @@ def apply_reviewer_preset(goal: str, constraints: Dict[str, Any],
     if prev is None or prev < spec.min_minutes:
         constraints["max_minutes"] = spec.min_minutes
 
-    # acceptance suggestions (91aab676): report-completeness as checks the
+    # acceptance suggestions: report-completeness as checks the
     # parent actually runs. The completeness item calls the SAME helper the
     # write-time gate uses (check_report_completeness) so the two can never
     # drift apart. Run it under sys.executable — the interpreter running the
@@ -811,7 +811,7 @@ class SpawnWorkerTool(Tool):
     def _popen_kwargs(self, env: Dict[str, str], log_fh) -> Dict[str, Any]:
         # ── THE load-bearing constraint (see module docstring) ───────────────
         # stdin=DEVNULL  → the child's fd0 never touches the REPL tty, so a
-        #                  stray stdin read cannot steal keystrokes (5c15d3b).
+        # stray stdin read cannot steal keystrokes.
         # start_new_session=True → child becomes its own session + process
         #                  group leader, so os.killpg() reaps its whole tree
         #                  and it never shares the parent's controlling tty.

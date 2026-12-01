@@ -151,7 +151,7 @@ class ReadFileTool(Tool):
 
     # Only files up to this size are cached at all. The cache stored the WHOLE
     # line list per path with no byte bound, so a few dozen MB-scale files
-    # (agent logs are routinely that size) pinned hundreds of MB: measured
+    # (agent logs are routinely that size) pinned hundreds of MB: observed
     # 8 distinct 20MB paths held 1.84M lines / 308MB RSS, and _MAX_ENTRIES=50
     # extrapolates to ~1.9GB. Above the cap we simply do not cache.
     _MAX_CACHE_BYTES = 4 * 1024 * 1024
@@ -204,7 +204,7 @@ class ReadFileTool(Tool):
         else:
             # Cache miss: read ONLY the requested window. f.readlines() used to
             # pull the entire file into memory no matter how few lines were
-            # asked for (measured: 500 lines out of an 80MB log = 129MB peak).
+            # asked for (observed: 500 lines out of an 80MB log = 129MB peak).
             try:
                 size = os.path.getsize(path)
             except OSError as e:

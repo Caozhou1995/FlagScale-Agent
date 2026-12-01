@@ -50,8 +50,8 @@ from flagscale_agent.react.guard import Guard, GuardContext, GuardVerdict
 _PROC_FEED_RE = re.compile(r"\b(pgrep|ps|grep)\b")
 
 # A /proc cmdline scan: a loop that walks /proc/<pid>/cmdline to SELECT targets
-# (kv-store-grpc 2026-10-25: the kill sat in a for-loop over /proc/*/cmdline, so
-# the selection code was in an EARLIER clause of the same compound command and
+# (the kill sits in a for-loop over /proc/*/cmdline, so the selection code is in
+# an EARLIER clause of the same compound command and
 # the kill's own argument region saw only `kill -TERM $(basename $p)`). The
 # selection provably reads process cmdlines, so the target set can include the
 # agent — same hazard class as Rule 2.
@@ -179,16 +179,16 @@ class KillSafetyGuard(Guard):
         # feed (ps/grep/pgrep) — either inside the kill's args (`kill $(...)`),
         # in the pipeline feeding it (`... | xargs kill`), or anywhere inside
         # the same `for ...; do ... done` / `while ...; do ... done` loop body
-        # as the kill (kv-store-grpc shape: the /proc/*/cmdline grep lives in
+        # as the kill (observed shape: the /proc/*/cmdline grep lives in
         # the loop that wraps the kill, outside the kill's own argument
         # region). All three select targets at runtime, so the selection can
-        # include the agent. Block (overridable) — the qemu-startup /
-        # kv-store self-kill shapes.
+        # include the agent. Block (overridable) — a cleanup loop's self-kill
+        # shape.
         # Loop body, not last clause: a `for/while ... do` HEADER preceding the
         # kill means the kill sits INSIDE a loop body — the loop's selection
         # clauses (header + earlier iterations) also feed the target set, so
         # the region must start at that `do `, even though a later `; ` sits
-        # closer to the kill (kv-store-grpc: `for p in /proc/*; do grep
+        # closer to the kill (`for p in /proc/*; do grep
         # ...server.py...; kill $p; done` — do2=34, semi2=119, kill=121).
         _do2 = cmd.rfind("do ", 0, kpos)
         _semi2 = cmd.rfind("; ", 0, kpos)

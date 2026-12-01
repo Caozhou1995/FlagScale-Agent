@@ -108,9 +108,9 @@ class Verdict:
     self_report: Optional[Dict[str, Any]] = None
     # The worker's structured claim (extracted from result.json), shown side by
     # side with the parent's own checks. UNTRUSTED — carried so a divergence
-    # between what the worker asserted and what the parent measured is explicit.
+    # between what the worker asserted and what the parent observed is explicit.
     claim: Optional[Dict[str, Any]] = None
-    # True when the claim's goal_met disagrees with the parent's measured result
+    # True when the claim's goal_met disagrees with the parent's observed result
     # (claim says success but checks failed, or claim says failure but checks
     # passed). This is the acceptance-closure signal: a lying worker cannot
     # hide, because the parent's own re-run is the verdict and the mismatch is
@@ -309,7 +309,7 @@ def check_result(ledger: TaskLedger, task_id: str,
             status = ledger.get(task_id).status
 
     # Acceptance closure: if the worker's own claim disagrees with the parent's
-    # measured result, say so explicitly. The verdict is the parent's (checks),
+    # observed result, say so explicitly. The verdict is the parent's (checks)
     # never the claim — but naming the divergence makes a lying/failing worker
     # auditable instead of silent.
     if diverges:
