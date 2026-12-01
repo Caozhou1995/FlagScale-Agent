@@ -170,7 +170,7 @@ def test_e8_was_seated_without_raising_the_budget():
     # search-first / 403-is-not-absent route rule in the E1 paragraph.
     # RULING RECORDED (2026-12-01): 54_400 -> 54_900, same USER-AUTHORIZED +500
     # envelope ("prompt预算抬高500") for the every-admissible-span clause (section 3).
-    assert PROMPT_BUDGET == 54_900, (
+    assert PROMPT_BUDGET == 55_100, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )

@@ -520,6 +520,27 @@ class NetAwarenessGuard(Guard):
         return None
 
     def check_post(self, ctx: GuardContext) -> GuardVerdict | None:
+        if ctx.tool_name == "web_fetch":
+            # web_fetch carries the SAME refusal worlds as a shell transfer, and
+            # its own return text is not always read closely: a solver that gets
+            # [WEB_FETCH_HTTP_403] on a vendor page and then writes the
+            # requirement off as "the standard was unreachable" is one tool call
+            # away from the same fact on another route. The reminder below is
+            # the route-enumeration half only — the tool already printed its own
+            # diagnosis, so repeating the ladder here would add nothing.
+            result = str(ctx.tool_result or "")
+            if not _looks_refused(result):
+                return None
+            # Only a text-free refusal earns this. If the tool ALREADY recovered
+            # the document (it says so), the agent does not need to be told to
+            # switch axes — congratulating it there would train the opposite.
+            if "already fetched it for you" in result or "[PDF text" in result:
+                return None
+            return GuardVerdict.inject(
+                message=_RETRY_MESSAGE,
+                reason="network_refused",
+                category="net_awareness",
+            )
         if ctx.tool_name != "shell":
             return None
         cmd = str(ctx.tool_args.get("command", ""))

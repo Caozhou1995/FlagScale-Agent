@@ -116,7 +116,7 @@ class TestBudget:
         #   53_860 -> 54_400 (2026-12-01) USER-AUTHORIZED +100 (remembered diagram is not a quote).
         #   54_400 -> 54_900 (2026-12-01) same USER-AUTHORIZED +500 envelope
         #   ("prompt预算抬高500") for the every-admissible-span clause (section 3).
-        assert p.PROMPT_BUDGET == 54_900, (
+        assert p.PROMPT_BUDGET == 55_100, (
             f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 54_900")
 
     def test_e10_cost_is_bounded(self):

@@ -195,3 +195,48 @@ def test_registered_in_agent_build() -> None:
     import flagscale_agent.react.agent as a
     src = open(a.__file__, encoding="utf-8").read()
     assert "NetAwarenessGuard" in src, "guard not registered in _build_kernel"
+
+
+class TestWebFetchTier:
+    """web_fetch carries the same refusal worlds as a shell transfer.
+
+    A solver that gets a 403 from the tool and then writes the requirement off
+    as "the standard was unreachable" never received the route-enumeration
+    reminder, because the guard only looked at shell commands.
+    """
+
+    def _ctx(self, result):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(tool_name="web_fetch", tool_args={}, tool_result=result)
+
+    def test_refused_web_fetch_gets_the_route_message(self):
+        from flagscale_agent.react.guard.net_awareness import NetAwarenessGuard
+
+        v = NetAwarenessGuard().check_post(
+            self._ctx("[WEB_FETCH_HTTP_403] http://h/p is REACHABLE but refused (HTTP 403).")
+        )
+        assert v is not None
+        assert v.reason == "network_refused"
+        assert "REFUSED ROUTE IS NOT A MISSING FACT" in v.message
+
+    def test_successful_recovery_gets_no_reminder(self):
+        from flagscale_agent.react.guard.net_awareness import NetAwarenessGuard
+
+        v = NetAwarenessGuard().check_post(
+            self._ctx(
+                "[web_fetch] http://h/p refused (HTTP 403), but the SAME HOST serves "
+                "this document at http://h/d.pdf — this tool already fetched it for you:\n\n"
+                "[PDF text extracted, 11 page(s)]\n... 403 ..."
+            )
+        )
+        assert v is None, "a recovered fetch must not be told to switch axes"
+
+    def test_other_tools_are_untouched(self):
+        from flagscale_agent.react.guard.net_awareness import NetAwarenessGuard
+        from types import SimpleNamespace
+
+        v = NetAwarenessGuard().check_post(
+            SimpleNamespace(tool_name="read_file", tool_args={}, tool_result="403")
+        )
+        assert v is None
