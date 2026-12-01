@@ -61,9 +61,26 @@ def test_names_the_silent_green_failure():
 def test_demands_every_admissible_span():
     """Actionable, not advisory: compute each, ship the one clearing under all."""
     c = _clause()
-    assert "the widest they admit" in c
-    assert "satisfy EVERY span" in c
+    assert "Satisfy EVERY span" in c
     assert "ship the one clearing the bound under all" in c
+
+
+def test_settles_each_end_independently():
+    """A width-only rule is one-sided: the defining words may NARROW the tract.
+
+    Measured basis for this assertion: a solver that held two columns of one
+    quantity — the bare tract and the tract plus a symmetric +4 on both ends —
+    read inside the bound on both, while the contract's asymmetric span (one end
+    extended by 4, the other by 0, fixed per end by the template's own bases)
+    read outside it. The clause must therefore say the ends are settled
+    separately and that width is not the only direction.
+    """
+    c = _clause()
+    assert "may narrow as readily as widen" in c
+    assert "settle EACH END on its own" in c
+    assert "one end may extend where the other does not" in c
+    # The retired one-sided form is gone: on its own it licensed a symmetric guess.
+    assert "the widest they admit" not in c
 
 
 def test_no_task_literal():
