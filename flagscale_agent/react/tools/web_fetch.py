@@ -490,9 +490,17 @@ def _search_surfaces(query: str):
     qs = quote_plus(q)
     primary = _search_endpoint(q)
     out, seen = [], set()
+    # Order matters and it was measured backwards: the RSS feed (`format=rss`)
+    # is the most reliable TRANSPORT (200 every time) but the least reliable
+    # RESULT — for one query it returned 8 unrelated Chinese portals while the
+    # plain HTML page of the SAME query returned 12 on-topic routes, including
+    # the vendor's product page. The HTML form is tried first so the caller
+    # receives titles/snippets it can judge; the feed forms remain as fallbacks
+    # for when the HTML form is bot-blocked.
     for u in (
+        f"https://www.bing.com/search?q={qs}",
         primary,
-        f"https://cn.bing.com/search?q={qs}&format=rss",
+        f"https://cn.bing.com/search?q={qs}",
         f"https://www.bing.com/search?q={qs}&format=rss&cc=US",
     ):
         if u and u not in seen:
@@ -502,6 +510,43 @@ def _search_surfaces(query: str):
 
 
 _SEARCH_LINK = re.compile(r"<link>\s*(https?://[^<\s]+)\s*</link>", re.I)
+_BING_BLOCK = re.compile(r'<li class="b_algo".*?</li>', re.S)
+_BING_HREF = re.compile(r'<h2><a[^>]+href="([^"]+)"')
+_BING_TITLE = re.compile(r"<h2>(.*?)</h2>", re.S)
+_BING_SNIP = re.compile(r"<p[^>]*>(.*?)</p>", re.S)
+
+
+def _strip_tags(s: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s or "")).strip()
+
+
+def _extract_html_results(body: str, limit: int = 8):
+    """(url, title, snippet) triples from a rendered search page.
+
+    Measured 2026-12-01 in this environment, and this is the reason the RSS form
+    alone was wrong: for the SAME query, `...&format=rss` answered HTTP 200
+    with 8 parseable links that were unrelated Chinese portals, dictionary
+    entries and news sites, while the plain HTML page of that same query
+    returned 12 on-topic results including the vendor's own product page. A
+    title/snippet pair is what lets the caller tell an on-topic route from an
+    unrelated one — a bare URL list cannot, which is how "search returned junk
+    routes" became a reason to abandon the lookup entirely.
+    """
+    out, seen = [], set()
+    for block in _BING_BLOCK.findall(body):
+        m = _BING_HREF.search(block)
+        if not m:
+            continue
+        u = m.group(1)
+        if u in seen or any(b in u for b in ("bing.com", "microsoft.com", "msn.com")):
+            continue
+        seen.add(u)
+        t = _BING_TITLE.search(block)
+        s = _BING_SNIP.search(block)
+        out.append((u, _strip_tags(t.group(1)) if t else "", _strip_tags(s.group(1)) if s else ""))
+        if len(out) >= limit:
+            break
+    return out
 
 
 def _extract_search_urls(body: str, limit: int = 8):
@@ -530,10 +575,25 @@ def _extract_search_urls(body: str, limit: int = 8):
     return out
 
 
+def _search_routes(body: str, limit: int = 8):
+    """Result routes as (url, title, snippet), HTML page first, feed as fallback.
+
+    The HTML form is preferred because it is the only one that carries a title
+    and a snippet: measured 2026-12-01, the RSS form of one query returned 8
+    well-formed but irrelevant links (Chinese portals, dictionary pages) while
+    the HTML form of the SAME query returned 12 on-topic results. A caller that
+    only sees bare URLs cannot tell those apart and abandons the lookup.
+    """
+    triples = _extract_html_results(body, limit=limit)
+    if triples:
+        return triples, "html"
+    return [(u, "", "") for u in _extract_search_urls(body, limit=limit)], "feed"
+
+
 def _render_search(url: str, body: str, max_result_size: int) -> str:
-    """Render a search result list: the query's result URLs, plus a next step."""
-    urls = _extract_search_urls(body)
-    if not urls:
+    """Render a search result list: routes WITH titles, plus the next step."""
+    routes, form = _search_routes(body)
+    if not routes:
         return (
             f"[WEB_SEARCH_NO_RESULTS] {url} answered but no result links were "
             f"parseable ({len(body)} chars). Treat this as a reading about THIS "
@@ -541,13 +601,24 @@ def _render_search(url: str, body: str, max_result_size: int) -> str:
             f"through another search surface, or fetch a candidate URL you can "
             f"name."
         )
-    listed = "\n".join(f"  {i+1}. {u}" for i, u in enumerate(urls))
+    lines = []
+    for i, (u, title, snip) in enumerate(routes):
+        lines.append(f"  {i+1}. {u}")
+        if title:
+            lines.append(f"     title: {title}")
+        if snip:
+            lines.append(f"     snippet: {snip[:220]}")
+    listed = "\n".join(lines)
     return (
-        f"[WEB_SEARCH_RESULTS] {len(urls)} link(s) for this query:\n{listed}\n\n"
+        f"[WEB_SEARCH_RESULTS] {len(routes)} route(s) for this query "
+        f"(parsed from the {form} form of the page):\n{listed}\n\n"
         f"These are ROUTES, not answers: the fact still has to be read from one "
-        f"of them (or from the document that link leads to). Fetch the most "
-        f"plausible one; if it refuses the request, that is a statement about "
-        f"one route, not about the fact."
+        f"of them (or from the document that link leads to). Judge a route by "
+        f"its TITLE and SNIPPET, not by its URL shape: an off-topic title means "
+        f"this surface returned junk for the query — retry the same query on "
+        f"another surface instead of concluding the fact is unavailable. If a "
+        f"route refuses the request, that is a statement about one route, not "
+        f"about the fact."
     )[:max_result_size]
 
 
