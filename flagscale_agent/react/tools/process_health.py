@@ -373,8 +373,8 @@ def should_kill_process(
     #     for stall_count consecutive 30s checks. This MAY mean the command
     #     caught an error and is blocking forever, but the identical pattern
     #     is indistinguishable from a legitimate job that prints only at the
-    #     end (fastText) or writes its stdout to a redirected file — the
-    #     false-kill class observed on train-fasttext. Judgment is left to
+    #     end (fastText) or writes its stdout to a redirected file — that is
+    #     the false-kill class this advisory exists to avoid. Judgment is left to
     #     the LLM: this advisory is surfaced on every poll/wait and the agent
     #     decides whether to let it run or stop it.
     #     Threshold: 12 consecutive stalls (≈6 minutes at 30s interval).
