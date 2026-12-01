@@ -28,7 +28,7 @@ def test_clause_names_the_action_not_just_the_virtue():
 
 
 def test_clause_follows_the_pass_side_rule():
-    i = FLAT.find("a self-check you wrote is not the grader")
+    i = FLAT.find("a self-check you wrote is not the standard")
     j = FLAT.find("reverse it too")
     assert i != -1 and j != -1 and i < j, (
         f"反方向条款应紧接在 PASS 方向之后: pass@{i} new@{j}")

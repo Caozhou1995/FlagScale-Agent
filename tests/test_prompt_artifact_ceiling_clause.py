@@ -50,7 +50,7 @@ def test_ceiling_clause_is_present():
 
 def test_ceiling_follows_the_gate_sentence_it_qualifies():
     """Order is the rule: the ceiling clause extends the exits stated just before it."""
-    i_gate = FLAT.index("shipping past it scores zero; the only exits are fixing it")
+    i_gate = FLAT.index("shipping past it fails; the only exits are fixing it")
     i_ceil = FLAT.index(CEILING)
     assert i_gate < i_ceil, "the ceiling clause must follow the gate sentence it qualifies"
 

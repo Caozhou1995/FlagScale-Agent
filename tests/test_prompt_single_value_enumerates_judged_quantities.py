@@ -16,13 +16,13 @@ FLAT = re.sub(r"\s+", " ", SYSTEM_PROMPT_STATIC).strip()
 
 
 def test_ladder_opens_with_the_enumeration_step():
-    assert "FIRST LIST THE JUDGED QUANTITIES" in FLAT
+    assert "FIRST LIST THE REQUIRED QUANTITIES" in FLAT
 
 
 def test_enumeration_names_the_kinds_of_judged_quantity():
     # the list must span more than "a field": a length, a position, an offset,
     # a count and present-or-absent are all routinely judged on their own.
-    i = FLAT.find("FIRST LIST THE JUDGED QUANTITIES")
+    i = FLAT.find("FIRST LIST THE REQUIRED QUANTITIES")
     assert i > 0
     window = FLAT[i:i + 300]
     for kind in ("length", "position", "offset", "count", "present-or-absent"):
@@ -30,21 +30,21 @@ def test_enumeration_names_the_kinds_of_judged_quantity():
 
 
 def test_enumeration_states_the_omission_consequence():
-    i = FLAT.find("FIRST LIST THE JUDGED QUANTITIES")
+    i = FLAT.find("FIRST LIST THE REQUIRED QUANTITIES")
     window = FLAT[i:i + 420]
     assert "absent from every check behind it" in window
 
 
 def test_ladder_is_per_quantity_not_once():
-    i = FLAT.find("FIRST LIST THE JUDGED QUANTITIES")
-    window = FLAT[i:i + 430]
+    i = FLAT.find("FIRST LIST THE REQUIRED QUANTITIES")
+    window = FLAT[i:i + 620]
     assert "walk the ladder PER quantity" in window
 
 
 def test_enumeration_step_precedes_the_tie_rule():
     # ordering matters: enumeration is a step BEFORE resolving anything, so it
     # must sit ahead of the TIE rung in the bytes, not after it.
-    i_enum = FLAT.find("FIRST LIST THE JUDGED QUANTITIES")
+    i_enum = FLAT.find("FIRST LIST THE REQUIRED QUANTITIES")
     i_tie = FLAT.find("that is a TIE", i_enum)
     assert i_enum > 0 and i_tie > i_enum
 

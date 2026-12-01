@@ -1,4 +1,4 @@
-"""The measurement section must say that a checker may RECOMPUTE one quantity
+"""The measurement section must say that one quantity may be RECOMPUTED
 from your bytes by a construction you did not use -- so a bound verified only
 under your own construction may be checking a number nobody reads.
 
@@ -18,7 +18,7 @@ FLAT = re.sub(r"\s+", " ", P.SYSTEM_PROMPT_STATIC).strip()
 def test_recomputation_by_another_construction_is_named():
     """The rule must exist and must be phrased for ANY second construction, not
     just the span case already covered by (b2)."""
-    assert "may RECOMPUTE it from your bytes by another construction" in FLAT
+    assert "may be RECOMPUTED from your bytes by another construction" in FLAT
 
 
 def test_it_requires_clearing_the_bound_under_both():
@@ -38,6 +38,6 @@ def test_clause_stays_task_agnostic():
     """No benchmark vocabulary -- the rule is general, not this task's instance."""
     for bad in ("ggtctc", "bsai", "primer", "clamp", "nEB", "overhang", "anneal"):
         assert bad.lower() not in FLAT[
-            FLAT.index("may RECOMPUTE it from your bytes") - 300:
-            FLAT.index("may RECOMPUTE it from your bytes") + 300
+            FLAT.index("be RECOMPUTED from your bytes") - 300:
+            FLAT.index("be RECOMPUTED from your bytes") + 300
         ].lower()

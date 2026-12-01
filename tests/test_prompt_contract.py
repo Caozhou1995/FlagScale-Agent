@@ -341,7 +341,7 @@ def test_c20_self_check_is_not_the_grader(text: str) -> None:
     ability to do the work — the discipline gap was trusting a self-built check.
     """
     low = text.lower()
-    assert "a self-check you wrote is not the grader" in low
+    assert "a self-check you wrote is not the standard" in low
     assert "suspect the check before suspecting the task" in low
 
 
@@ -366,7 +366,7 @@ def test_c22_positive_check_needs_grader_wide_sample(text: str) -> None:
     byte diff caught this once, so the gap was sample width, not detection.
     """
     low = text.lower()
-    assert "on a sample as wide as the one the grader reads" in low
+    assert "on a sample as wide as the one the requirement covers" in low
     assert "same gap as no positive check at all" in low
 
 
@@ -402,7 +402,7 @@ def test_c24_task_fixed_bound_is_gate_not_tradeoff(text: str) -> None:
     low = text.lower()
     assert "the only licence to proceed is a bound you chose, recorded in one line" in low
     assert "is a gate, not a trade-off" in low
-    assert "shipping past it scores zero" in low
+    assert "shipping past it fails" in low
     assert "saying the requirement cannot be met" in low
     # The old unconditional escape hatch must be gone.
     assert "shipping anyway" not in low

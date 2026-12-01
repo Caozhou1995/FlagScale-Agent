@@ -1,15 +1,14 @@
-"""A guessed consumer must not veto what the authority requires.
+"""An unsourced shape must not veto what the authority requires.
 
-Measured 2026-12-01 (dna-assembly, both trials of the 17:04 batch): each agent
-correctly applied E9 to a 5' clamp element, then overrode it with an imagined
-parser ("a grader doing primer.startswith('GGTCTC') would fail"), shipped
-primers with zero clamp, and the real grader failed on
-    assert i >= 1, "Primer must have clamp of at least 1 nucleotide before BsaI site."
-Both runs scored 0 for exactly that one element while every other clause passed.
+The governing rule: a requirement identified from the task text or a named
+authority outranks any shape, format or exclusion the solver only assumes the
+output must have. This locks the placement of that rule at the decision point
+(E9), where an authority requirement competes with an assumed output shape.
 
-The governing rule already existed but sat in the close-out section (87% of the
-prompt), long after the build-time decision it had to govern. This locks the
-build-time placement: the E9 block itself must name the guessed consumer.
+The rule is stated in self-contained terms: it must not be expressed by
+reference to any imagined downstream reader of the bytes. A prohibition that
+names such a reader invites the solver to model that reader instead of
+comparing the requirement against what it actually read.
 """
 
 from flagscale_agent.react.prompt import SYSTEM_PROMPT_STATIC as PROMPT
@@ -23,22 +22,27 @@ def _e9_segment() -> str:
     return PROMPT[start:end]
 
 
-def test_guessed_consumer_named_inside_e9():
-    """The prohibition must live where the standard-vs-shape competition is decided."""
-    seg = _e9_segment()
-    assert "GUESSED CONSUMER" in seg, (
-        "E9 must name the guessed consumer by that name, at the point where an "
-        "authority requirement competes with an unstated shape"
+def test_e9_names_the_assumed_shape_as_the_thing_that_must_not_veto():
+    """The prohibition must live where the requirement-vs-shape competition is decided."""
+    seg = _e9_segment().lower()
+    assert "assume the output must have" in seg, (
+        "E9 must name the assumed output shape as the loser of the competition"
+    )
+    assert "never vetoes an element the authority requires" in seg, (
+        "E9 must state the verdict: the assumed shape never vetoes a sourced requirement"
     )
 
 
-def test_guessed_parser_never_vetoes():
-    """It must be executable: name the actor (a parser/grader shape) and the verdict."""
-    seg = _e9_segment()
-    assert "imagined parser" in seg, "must name the imagined parser as the actor"
-    assert "never vetoes an element" in seg, "must state the verdict, not a preference"
+def test_e9_does_not_model_a_downstream_reader_of_the_bytes():
+    """The rule must hold without any imagined consumer of the delivered bytes."""
+    seg = _e9_segment().lower()
+    for banned in ("consumer", "imagined parser", "grader", "scorer", "blind-grading"):
+        assert banned not in seg, (
+            f"E9 must not describe an imagined reader ({banned!r}): the rule is "
+            "self-contained and must not depend on who reads the bytes"
+        )
 
 
 def test_close_out_clause_still_present():
-    """Moving/duplicating does not license deleting the close-out sentence."""
-    assert "never a guess at what an unseen scorer prefers" in PROMPT
+    """Stating the rule at the decision point does not license deleting it at close-out."""
+    assert "never a tolerance you chose yourself" in PROMPT

@@ -32,9 +32,9 @@ def test_bound_half_of_the_enumeration_is_stated():
 
 def test_bound_clause_lives_inside_the_single_value_enumeration():
     """It must sit in THE SINGLE VALUE section, right after FIRST LIST THE
-    JUDGED QUANTITIES -- a bound rule placed anywhere else is not read at the
+    REQUIRED QUANTITIES -- a bound rule placed anywhere else is not read at the
     moment the list is made."""
-    head = FLAT.index("FIRST LIST THE JUDGED QUANTITIES")
+    head = FLAT.index("FIRST LIST THE REQUIRED QUANTITIES")
     body = FLAT[head:head + 700]
     assert CLAUSE in body, "bound rule drifted away from the enumeration it completes"
     assert ACTION in body
@@ -52,7 +52,7 @@ def test_bound_clause_names_the_failure_mode_not_the_answer():
 
 def test_enumeration_kinds_still_intact():
     """Positive control: adding the BOUND half must not drop the KIND half."""
-    head = FLAT[FLAT.index("FIRST LIST THE JUDGED QUANTITIES"):][:700]
+    head = FLAT[FLAT.index("FIRST LIST THE REQUIRED QUANTITIES"):][:700]
     for kind in ("field", "flag", "length", "position", "offset", "count",
                  "present-or-absent"):
         assert kind in head, f"enumeration kind {kind!r} lost"
