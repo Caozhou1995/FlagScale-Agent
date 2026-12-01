@@ -16,6 +16,7 @@
 
 import os
 import re
+import threading
 import zlib
 from urllib.parse import urlparse
 
@@ -98,6 +99,13 @@ class WebFetchTool(Tool):
         # sees its own repetition. It can still retry — sometimes a 502 really
         # is transient — but it can no longer retry *unaware*.
         self._fail_counts: dict[str, int] = {}
+        # Directory shapes learned from documents this publisher has already
+        # served, keyed by registrable domain. Holds hostnames and path
+        # templates only, never content.
+        self._doc_templates: dict[str, list] = {}
+        self._doc_tpl_lock = threading.Lock()
+        # Discovery channels that came up empty on the last recovery attempt.
+        self._last_discovery_failed: list = []
 
     def _note_failure(self, url: str) -> str:
         """Count failures per URL and return the repetition reminder.
@@ -428,108 +436,175 @@ class WebFetchTool(Tool):
                     continue
                 if not got or got.startswith("[WEB_FETCH_") or len(got.strip()) < 40:
                     continue
+                self._learn_document_template(cand, cand)
                 return got, cand
             return None
         except Exception:
             return None
 
-    def _sibling_mirror(self, url: str):
-        """Fetch the same path on a sibling host, derived from the host itself.
+    def _sibling_mirror(self, url: str, trust_host_listing: bool = True):
+        """Fetch the same content from another front-end of the same publisher.
 
-        Measured 2026-12-01 on a vendor host: its HTML pages answered 403 while
-        the IDENTICAL path on the vendor's country domain answered 200, and the
-        document lived at byte-identical addresses on BOTH hosts. A country or
-        alternate front-end is often a different deployment, so a refusal on one
-        is a statement about that front-end, not about the fact.
+        A publisher routinely serves one site behind several hostnames (a
+        country domain, the bare vs `www.` form, a marketing subdomain), and a
+        refusal on one of them is a statement about that front-end rather than
+        about the content. Measured on a vendor host: every HTML page on two
+        front-ends answered 403, while the same document path on either
+        front-end answered 200 with byte-identical files — so the document
+        layer is shared while the page layer is bot-protected.
 
-        Which sibling to try is DERIVED, not enumerated. An earlier version
-        hardcoded one country TLD, which is the same "I only remembered this
-        shape" defect the rest of this file is being cleaned of: it turned
-        `acme.co.uk` into `co.cn` (treating the public suffix's label as the
-        registrable domain) and never fired for any non-CN vendor. The shapes
-        below are structural relations that hold for any host:
-          - drop a leading `www.` / leading subdomain (the parent site),
-          - add `www.` when absent,
-          - the same path on the parent domain of a subdomain.
-        The country-TLD guess survives only as one low-priority candidate read
-        from a configurable list, so it cannot masquerade as a general rule.
+        The candidate hostnames are DERIVED from the host itself
+        (_front_ends): the registrable domain, that domain with a `www.`
+        label, and a subdomain's immediate parent. No country TLD is invented
+        — guessing a vendor's country domain is not something this tool can
+        know, and an earlier version that hardcoded one turned
+        `acme.co.uk` into the bare public suffix `co.cn`.
 
-        Returns (text, mirror_url) or None, matching _same_host_document.
+        Two request shapes are tried per front-end: the SAME path, and a
+        document path built from a template this tool has already seen a host
+        publish (_document_templates). Returns (text, mirror_url) or None,
+        matching _same_host_document.
         """
         try:
             parsed = urlparse(url)
             host = (parsed.hostname or "").lower()
             if not host or "." not in host:
                 return None
-            parts = host.split(".")
-            # A "registrable domain" is the last two labels UNLESS the last two
-            # form a public suffix (`co.uk`, `com.au`, `com.cn` …). Treating
-            # the suffix's label as the registrable domain turned
-            # `acme.co.uk` into the candidate `co.uk` — a bare public suffix,
-            # which is not a site at all. The test is structural (a short
-            # generic category label under a country TLD), not a vendor list.
-            generic = ("co", "com", "net", "org", "gov", "edu", "ac")
-            reg_len = 3 if len(parts) >= 3 and parts[-2] in generic and len(parts[-1]) <= 3 else 2
-            reg = ".".join(parts[-reg_len:])
-            cands = []
-            if len(parts) > reg_len:
-                # docs.vendor.com -> vendor.com, plus the immediate parent.
-                cands.append(reg)
-                cands.append(".".join(parts[1:]))
-            if parts[0] == "www":
-                cands.insert(0, ".".join(parts[1:]))
-            elif len(parts) == reg_len:
-                cands.append("www." + host)
-            # A configured list of alternate country TLDs, applied to the
-            # registrable domain (respecting 2-label public suffixes) rather
-            # than to the last label. Empty by default: guessing a vendor's
-            # country domain is not something this tool can know.
-            for tld in [
-                t for t in (
-                    os.environ.get("FLAGSCALE_SIBLING_TLDS", "") or ""
-                ).split(",") if t.strip()
-            ]:
-                tld = tld.strip().lstrip(".")
-                if len(parts) >= 3 and parts[-2] in ("co", "com", "net", "org"):
-                    reg = ".".join(parts[-3:])
-                    cands.append(reg[: -len(parts[-1])] + tld)
-                else:
-                    cands.append(".".join(parts[-2:-1]) + "." + tld)
+            scheme = parsed.scheme or "https"
+            path = parsed.path or "/"
+            slug = path.rstrip("/").rsplit("/", 1)[-1]
+            slug = re.sub(r"\.(?:html?|php|aspx?)$", "", slug)
+            # A template names the part of a document path that varies, so a
+            # learned shape can be re-aimed at THIS page's identifiers.
+            toks = [t for t in re.split(r"[-_+.]", slug) if len(t) >= 3]
+
+            # Re-aim the learned template at THIS page's identifiers. The
+            # identifier run sits inside the publisher's own name
+            # (`prefix{}.ext`), so a token that already begins with the
+            # template's prefix tail must not be prefixed again: naive
+            # substitution produces `prefix` + the overlapping part twice,
+            # a name the host does not serve.
+            def _aim(tpl: str, token: str) -> str:
+                pre = tpl.split("{}", 1)[0].rsplit("/", 1)[-1]
+                low, tlow = pre.lower(), token.lower()
+                # Drop the longest suffix of the template prefix that the
+                # token already starts with, so the two overlap once only.
+                for k in range(min(len(low), len(tlow)), 0, -1):
+                    if tlow.startswith(low[-k:]):
+                        return tpl.replace("{}", token[k:])
+                return tpl.replace("{}", token)
+
+            shapes = [path]
+            for tpl in self._document_templates(host):
+                for t in [slug] + toks[:2]:
+                    if t:
+                        shapes.append(_aim(tpl, t))
+            shapes = list(dict.fromkeys(shapes))[:5]
+
             s = requests.Session()
             s.trust_env = False
             short = max(8, min(self._timeout, 15))
-            deadline = time.monotonic() + max(10, short * 2)
-            seen = set()
-            for cand in cands[:4]:
-                if cand == host or cand in seen:
-                    continue
-                seen.add(cand)
+            # A publisher's front-end can be slow on the first document probe
+            # (TLS plus a large file) and this walk spans several hosts and
+            # path shapes, so the budget is stated in wall seconds — still
+            # bounded, but not so tight that it expires before the first
+            # document is reached (measured on a vendor host: two request
+            # timeouts ran out while the document itself answered in 3 s).
+            deadline = time.monotonic() + max(10, short * 3)
+            for cand_host in _front_ends(host)[:4]:
                 if time.monotonic() > deadline:
                     break
-                alt = parsed._replace(netloc=cand).geturl()
-                try:
-                    resp = s.get(
-                        alt,
-                        timeout=max(1, min(short, deadline - time.monotonic())),
-                        headers={"User-Agent": _BROWSER_UA},
-                        allow_redirects=True,
-                        stream=True,
-                    )
-                    resp.raise_for_status()
-                except requests.RequestException:
-                    continue
-                # Same contract as _same_host_document: hand back the TEXT, so
-                # the caller never has to read a consumed stream a second time.
-                try:
-                    got = self._render(alt, resp, "")
-                except Exception:
-                    continue
-                if not got or got.startswith("[WEB_FETCH_"):
-                    continue
-                return got, alt
+                for shape in shapes:
+                    if time.monotonic() > deadline:
+                        break
+                    # Keep the ORIGINAL port: a site served on a non-default
+                    # port (a staging front-end, an internal mirror) is not on
+                    # :80/:443, and rebuilding the URL without the port would
+                    # send every probe to the wrong place.
+                    alt = f"{scheme}://{cand_host}"
+                    if parsed.port:
+                        alt = f"{alt}:{parsed.port}"
+                    alt = f"{alt}{shape}"
+                    try:
+                        resp = s.get(
+                            alt,
+                            timeout=max(1, min(short, deadline - time.monotonic())),
+                            headers={"User-Agent": _BROWSER_UA},
+                            allow_redirects=True,
+                            stream=True,
+                        )
+                        resp.raise_for_status()
+                    except requests.RequestException:
+                        continue
+                    # Same contract as _same_host_document: hand back the TEXT,
+                    # so the caller never reads a consumed stream twice.
+                    try:
+                        got = self._render(alt, resp, "")
+                    except Exception:
+                        continue
+                    if not got or got.startswith("[WEB_FETCH_"):
+                        continue
+                    if len(got.strip()) < 40:
+                        continue
+                    self._learn_document_template(host, alt)
+                    return got, alt
             return None
         except Exception:
             return None
+
+    def _document_templates(self, host: str) -> list:
+        """Directory templates learned from documents this publisher served.
+
+        A publisher names its documents by a stable convention, and that
+        convention is OBSERVED the first time one of its documents is fetched
+        (a path segment that carries an identifier is replaced by `{}`).
+        Reusing it is not a guess about filename shapes: it is the host's own
+        evidence, applied to the next question. The store is per-process and
+        bounded, and holds only hostnames and path shapes, never content.
+        """
+        with self._doc_tpl_lock:
+            return list(self._doc_templates.get(_registrable(host), ()))
+
+    def _learn_document_template(self, host: str, doc_url: str) -> None:
+        """Record the identifier-bearing shape of a document this host served.
+
+        Only the IDENTIFIER RUN inside a path segment is marked, not the whole
+        segment: a publisher names its documents with a stable prefix plus the
+        identifier (`manual8888`, `guide-1234`, `doc1234`), so marking the whole
+        stem would throw that prefix away and produce a name the host does not
+        serve. Re-aiming the identifier run keeps the host's own naming.
+        """
+        try:
+            path = urlparse(doc_url).path or ""
+            if not path or len(path) < 6:
+                return
+            out = []
+            for seg in path.split("/"):
+                stem, dot, ext = seg.partition(".")
+                suffix = (dot + ext) if dot else ""
+                if len(stem) >= 3 and re.search(r"\d", stem):
+                    # Mark the numeric run only. A stem that is nothing but the
+                    # identifier is marked whole.
+                    run = re.search(r"\d+", stem)
+                    if run and (len(stem) - len(run.group(0))) >= 2:
+                        out.append(stem[:run.start()] + "{}" + stem[run.end():] + suffix)
+                    else:
+                        out.append("{}" + suffix)
+                else:
+                    out.append(seg)
+            tpl = "/".join(out)
+            # Only an identifier-bearing shape teaches anything; a path with no
+            # varying segment would just re-fetch the same file.
+            if "{}" not in tpl:
+                return
+            key = _registrable(host)
+            with self._doc_tpl_lock:
+                cur = self._doc_templates.setdefault(key, [])
+                if tpl not in cur:
+                    cur.insert(0, tpl)
+                    del cur[6:]
+        except Exception:
+            pass
 
     def _auto_search_for(self, url: str) -> str:
         """Search for the document a refused URL was trying to be.
@@ -731,6 +806,20 @@ class WebFetchTool(Tool):
                     if code in (401, 403, 406, 429, 404, 410)
                     else ""
                 )
+                + (
+                    "\n\n[web_fetch] DISCOVERY EXHAUSTED: this tool already "
+                    "tried the host's published sitemap, the pages that link "
+                    "to the document, a same-slug media/download path, other "
+                    "front-ends of the same publisher, and a search for the "
+                    "document — none produced it. Treat this address as "
+                    "UNAVAILABLE and change axis: use a local/offline copy of "
+                    "the fact, another provenance, or derive the answer from "
+                    "a source you CAN read. Do not spend more turns on this "
+                    "host's path shapes."
+                    if (recovered is None and getattr(
+                        self, "_last_discovery_failed", None))
+                    else ""
+                )
                 + self._auto_search_for(url)
                 + self._note_failure(url)
             )
@@ -825,6 +914,7 @@ class WebFetchTool(Tool):
         does not exist at all — then only a candidate RELATED to what was
         asked for may stand in, and a host's unrelated listing must not.
         """
+        tried = []
         for finder, label in (
             (self._same_host_document, "the SAME HOST serves"),
             (self._sibling_mirror, "a sibling domain serves"),
@@ -836,10 +926,16 @@ class WebFetchTool(Tool):
             except Exception:
                 got = None
             if not got:
+                tried.append(label)
                 continue
             posted, found_url = got
             if posted and not posted.startswith("[WEB_FETCH_"):
                 return found_url, posted
+        # Nothing was found. Record WHAT was tried so the caller can say so:
+        # a refusal whose discovery also failed must not read like a plain
+        # refusal, or the caller keeps probing the same axis instead of
+        # treating this address as unavailable and changing axis.
+        self._last_discovery_failed = tried
         return None
 
     def _render(self, url: str, resp, note: str = "") -> str:
@@ -1072,6 +1168,68 @@ def _extract_search_urls(body: str, limit: int = 8):
             out.append(u)
         if len(out) >= limit:
             break
+    return out
+
+
+_GENERIC_LABELS = frozenset(("co", "com", "net", "org", "gov", "edu", "ac"))
+_IPV4_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
+
+
+def _registrable(host: str) -> str:
+    """Registrable domain of `host`, treating a two-label public suffix as one unit.
+
+    An IP literal is returned unchanged: it has no registrable domain, and
+    applying label arithmetic to it turned `127.0.0.1` into `0.1`.
+    """
+    parts = [p for p in (host or "").lower().split(".") if p]
+    if len(parts) < 2:
+        return host or ""
+    if _IPV4_RE.match(".".join(parts)):
+        return ".".join(parts)
+    if len(parts) >= 3 and parts[-2] in _GENERIC_LABELS and len(parts[-1]) <= 3:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def _is_public_suffix(candidate: str) -> bool:
+    """True when `candidate` is a bare suffix (`co.uk`) rather than a site."""
+    parts = [p for p in (candidate or "").lower().split(".") if p]
+    if len(parts) < 2:
+        return True
+    # A suffix has no label of its own besides the generic category and the TLD.
+    return all(p in _GENERIC_LABELS for p in parts[:-1])
+
+
+def _front_ends(host: str) -> list:
+    """Other front-end hostnames plausibly serving the same site content.
+
+    Structural relations only: the registrable domain, that domain with a
+    `www.` label, and the immediate parent of a subdomain. A publisher
+    commonly deploys one site behind several hostnames (a country domain, the
+    bare vs `www.` form, a marketing subdomain), and a refusal is a statement
+    about ONE front-end rather than about the content.
+    """
+    host = (host or "").lower()
+    if not host or "." not in host:
+        return []
+    if _IPV4_RE.match(host):
+        # An address literal has no sibling front-ends to derive.
+        return []
+    reg = _registrable(host)
+    raw = [reg, "www." + reg]
+    parts = host.split(".")
+    if len(parts) > 2:
+        parent = ".".join(parts[1:])
+        # Only keep the parent when it is a real site: for `acme.co.uk` the
+        # "parent" is the bare public suffix `co.uk`, which is not a site at
+        # all and would only burn a probe slot.
+        if not _is_public_suffix(parent):
+            raw.append(parent)
+    seen, out = {host}, []
+    for c in raw:
+        if c and c not in seen:
+            seen.add(c)
+            out.append(c)
     return out
 
 

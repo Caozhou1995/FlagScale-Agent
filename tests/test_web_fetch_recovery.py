@@ -63,6 +63,9 @@ class _Resp:
         self.encoding = "utf-8"
         self.text = body.decode("utf-8", errors="replace")
 
+    def raise_for_status(self):
+        return None
+
     def iter_content(self, chunk_size=1):
         for i in range(0, len(self.content), chunk_size):
             yield self.content[i:i + chunk_size]
@@ -221,3 +224,82 @@ def test_binary_noise_does_not_push_readable_text_past_the_cap():
         f"binary noise was kept ({len(out)} chars): it would occupy the "
         f"response cap that the caller's span needs"
     )
+
+
+# ── Document discovery on a host whose page layer is entirely bot-protected ──
+# Measured on a vendor site: every HTML/XML address (page, /sitemap.xml, the
+# sitemap robots.txt points at, /search?q=) answered 403, while the same
+# document path answered 200 on two front-ends of the same publisher. Discovery
+# therefore cannot rely on anything the page layer publishes; it has to use the
+# publisher's own front-ends and its own document naming.
+
+
+def test_front_ends_are_derived_structurally():
+    assert wf._front_ends("international.neb.com") == ["neb.com", "www.neb.com"]
+    assert wf._front_ends("www.acme.test") == ["acme.test"]
+    assert wf._front_ends("docs.acme.com") == ["acme.com", "www.acme.com"]
+    # A bare public suffix is not a site and must never be probed.
+    assert "co.uk" not in wf._front_ends("acme.co.uk")
+    # An address literal has no sibling front-ends to derive.
+    assert wf._front_ends("127.0.0.1") == []
+
+
+def test_an_ip_literal_has_no_registrable_domain():
+    assert wf._registrable("127.0.0.1") == "127.0.0.1"
+    assert wf._registrable("acme.co.uk") == "acme.co.uk"
+    assert wf._registrable("a.b.acme.com") == "acme.com"
+
+
+def test_document_template_keeps_the_publishers_own_prefix():
+    """Only the identifier run varies, so the learned name stays fetchable."""
+    tool = wf.WebFetchTool()
+    tool._learn_document_template("acme.test", "/-/media/files/manuals/manuale1601.pdf")
+    tpl = tool._document_templates("acme.test")
+    assert tpl == ["/-/media/files/manuals/manuale{}.pdf"]
+    # Same publisher, other front-end: the template is shared.
+    assert tool._document_templates("www.acme.test") == tpl
+
+
+def test_learned_template_finds_a_document_on_a_sibling_front_end(monkeypatch):
+    """The recovery must reach a document on ANOTHER front-end of the publisher.
+
+    The page layer refuses; only the document path answers, on a different
+    hostname. Doc name shares no whole token with the page slug
+    (`e1601-nebridge` vs `manuale1601`), which is the measured real shape.
+    """
+    tool = wf.WebFetchTool()
+    tool._learn_document_template("acme.test", "/-/media/files/manuals/manual8888.txt")
+    seen = []
+
+    def fake_get(url, **kw):
+        seen.append(url)
+        if not url.startswith("http://www.acme.test/"):
+            raise wf.requests.RequestException("refused")
+        if url.endswith("/-/media/files/manuals/manuale1601.txt"):
+            return _Resp(b"6 bases at the 5 end flanking the site" * 20,
+                         "text/plain; charset=utf-8")
+        raise wf.requests.RequestException("refused")
+
+    monkeypatch.setattr(wf.requests.Session, "get", lambda self, u, **kw: fake_get(u, **kw))
+    got = tool._sibling_mirror("http://acme.test/prod/e1601-nebridge")
+    assert got is not None, "document on the sibling front-end was not found"
+    assert got[1] == "http://www.acme.test/-/media/files/manuals/manuale1601.txt"
+    assert "flanking" in got[0]
+
+
+def test_sibling_probe_keeps_a_non_default_port(monkeypatch):
+    """A front-end on a non-default port must be probed on THAT port."""
+    tool = wf.WebFetchTool()
+    tool._learn_document_template("acme.test", "/-/media/files/manuals/manual8888.txt")
+    seen = []
+
+    def fake_get(url, **kw):
+        seen.append(url)
+        if url == "http://www.acme.test:18082/-/media/files/manuals/manuale1601.txt":
+            return _Resp(b"6 bases at the 5 end flanking the site" * 20, "text/plain")
+        raise wf.requests.RequestException("refused")
+
+    monkeypatch.setattr(wf.requests.Session, "get", lambda self, u, **kw: fake_get(u, **kw))
+    got = tool._sibling_mirror("http://acme.test:18082/prod/e1601-nebridge")
+    assert got is not None
+    assert ":18082/" in got[1], f"port was dropped: probed {seen}"
