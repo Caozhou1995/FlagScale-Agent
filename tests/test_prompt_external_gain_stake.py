@@ -36,3 +36,24 @@ def test_wording_is_generic():
     low = _SENTENCE.lower()
     for token in ("dna", "primer", "clamp", "bsai", "ggtctc", "neb", "oligotm"):
         assert token not in low
+
+
+_DEGRADED = "A marker saying bytes ARRIVED"
+
+
+def test_a_degraded_reading_is_not_a_failed_fetch():
+    """A fetch whose bytes arrived is a reading in hand, not a refusal.
+
+    Measured: web_fetch's PDF/truncated markers say the file WAS downloaded and
+    only its text layer or length was lost, yet a guard classified them as
+    "nothing was fetched" and told the caller to switch sources. The prompt must
+    say the same thing the tool does, or the agent re-fetches a document it is
+    already holding.
+    """
+    from flagscale_agent.react.prompt import SYSTEM_PROMPT_STATIC
+
+    assert _DEGRADED in SYSTEM_PROMPT_STATIC
+    i = SYSTEM_PROMPT_STATIC.index(_DEGRADED)
+    tail = SYSTEM_PROMPT_STATIC[i:i + 260].lower()
+    for word in ("truncated", "undecodable", "no text layer", "use it", "do not re-fetch"):
+        assert word in tail, (word, tail)
