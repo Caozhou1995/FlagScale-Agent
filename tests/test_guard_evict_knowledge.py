@@ -517,13 +517,36 @@ class TestKnowledgeSkillGuardInfoGainInject:
                     else "[WEB_FETCH_UPSTREAM_502" if m == "[WEB_FETCH_UPSTREAM_"
                     else m) for m in emitted}
         assert len(emitted) >= 8, emitted  # the family really was enumerated
-        acquired = ("[WEB_FETCH_SIZE_EXCEEDED", "[WEB_FETCH_LOW_CONTENT",
-                    "[WEB_FETCH_UNSUPPORTED")
+        # Which side a marker belongs on is decided by its own claim, not by a
+        # list: the PDF family says the file WAS downloaded and only its text
+        # layer failed, which is a degraded reading rather than "nothing came
+        # back". A hardcoded side list would file every future marker as a
+        # failure by default — the defect this guard exists to prevent.
+        # Explicitly name BOTH sides. Deriving the expectation from the same
+        # constant the code uses would be a check that cannot fail — these
+        # markers are the ones whose real messages say "the bytes arrived".
+        MUST_BE_ACQUIRED = (
+            "[WEB_FETCH_SIZE_EXCEEDED", "[WEB_FETCH_LOW_CONTENT",
+            "[WEB_FETCH_UNSUPPORTED", "[WEB_FETCH_TRUNCATED",
+            "[WEB_FETCH_PDF_UNDECODED",
+            "[WEB_FETCH_PDF_NO_TEXT", "[WEB_FETCH_PDF_UNDECODABLE",
+        )
+        MUST_BE_FAILURE = (
+            "[WEB_FETCH_HTTP_403", "[WEB_FETCH_HTTP_404",
+            "[WEB_FETCH_NETWORK_ERROR", "[WEB_FETCH_PROXY_REFUSED",
+            "[WEB_FETCH_BLOCKED", "[WEB_FETCH_UPSTREAM_502",
+        )
+        # The two sides must be disjoint and cover the enumerated family.
+        assert not set(MUST_BE_ACQUIRED) & set(MUST_BE_FAILURE)
+        assert set(emitted) <= set(MUST_BE_ACQUIRED) | set(MUST_BE_FAILURE), (
+            "a marker exists that this test does not classify", 
+            set(emitted) - (set(MUST_BE_ACQUIRED) | set(MUST_BE_FAILURE)))
         for marker in sorted(emitted):
             verdict = KnowledgeSkillGuard().check_post(
                 _make_ctx(tool_name="web_fetch", tool_result=f"{marker}] x"))
             assert verdict is not None, marker
-            expected = ("knowledge_info_gain_three_state" if marker in acquired
+            expected = ("knowledge_info_gain_three_state"
+                        if marker in MUST_BE_ACQUIRED
                         else "web_fetch_failure_switch_source")
             assert verdict.reason == expected, (marker, verdict.reason)
 

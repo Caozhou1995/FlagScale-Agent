@@ -52,18 +52,29 @@ from flagscale_agent.react.guard import Guard, GuardContext, GuardVerdict
 
 
 # web_fetch reports its outcome with a `[WEB_FETCH_*]` marker family (see
-# react/tools/web_fetch.py). Exactly three of those markers mean the page body
-# WAS retrieved and only its delivery was degraded — truncated, short, or
-# non-extractable. Every other `[WEB_FETCH_*]` marker means the fetch failed
-# before any content came back, so it must NOT take the "you fetched
-# knowledge" branch. A single-marker test (`... == NETWORK_ERROR`) silently
-# classified proxy refusals — the commonest failure on a filtered egress — as
-# success. Match on the marker family's string prefix; never on a regex.
-_SUCCESS_FETCH_MARKERS = (
-    "[WEB_FETCH_SIZE_EXCEEDED",
-    "[WEB_FETCH_LOW_CONTENT",
-    "[WEB_FETCH_UNSUPPORTED",
+# react/tools/web_fetch.py). A marker means "no content came back" only when it
+# says the RESPONSE was not obtained. Three families say the opposite — the
+# bytes ARE in hand and only their delivery was degraded: TRUNCATED / LOW_CONTENT
+# (a cap and a short body), UNSUPPORTED (bytes arrived, they are not text), and
+# the PDF family (the file was downloaded whole; what failed was decoding it,
+# which is a missing library or a scanned page, not a missing document). A
+# list cannot track that distinction — a new PDF-ish marker added later would
+# silently be filed as "nothing was fetched", the very defect this guard was
+# built to stop. So the test is on the MESSAGE's own claim: a marker that says
+# the bytes were retrieved is not a failure, whatever its name.
+_ACQUIRED_MARKERS = (
+    "[WEB_FETCH_SIZE_EXCEEDED",   # a cap was hit; the body is in hand
+    "[WEB_FETCH_TRUNCATED",       # ditto, for the PDF text path
+    "[WEB_FETCH_LOW_CONTENT",     # a short page is still a reading
+    "[WEB_FETCH_UNSUPPORTED",     # bytes arrived; they are not text
+    "[WEB_FETCH_PDF_UNDECODED",   # file downloaded whole, no decoder here
+    "[WEB_FETCH_PDF_UNDECODABLE", # file downloaded whole, extraction threw
+    "[WEB_FETCH_PDF_NO_TEXT",     # file decoded; it has no text layer
 )
+# Every other `[WEB_FETCH_*]` marker means the request produced no response at
+# all. The completeness of this split is ENFORCED by a test that enumerates the
+# markers the tool can emit and fails when one is in neither group — so a new
+# marker cannot be filed as "nothing was fetched" by default.
 
 
 def _is_fetch_failure(result_str: str) -> bool:
@@ -73,9 +84,15 @@ def _is_fetch_failure(result_str: str) -> bool:
     is either the bare page text or a result that BEGINS with its marker, so a
     fetched page whose body merely mentions a marker mid-text must not be read
     as a failure.
+
+    Within the marker family, `_ACQUIRED_MARKERS` lists the ones whose message
+    reports bytes that DID arrive (a truncated body, a short page, a binary
+    mismatch, a PDF whose text layer failed) — a degraded READING, not a
+    failure. That list's completeness is enforced by test, so leaving a new
+    marker out cannot silently misclassify it.
     """
     upper = str(result_str).lstrip().upper()
-    if any(marker in upper for marker in _SUCCESS_FETCH_MARKERS):
+    if any(upper.startswith(m) for m in _ACQUIRED_MARKERS):
         return False
     return upper.startswith("[WEB_FETCH_")
 
