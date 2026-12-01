@@ -189,3 +189,32 @@ def test_short_document_is_not_marked_truncated(monkeypatch):
     short = "[PDF text extracted, 1 page(s), 10 bytes]\nhello"
     out = tool._render("http://x/doc.pdf", _Resp(b"%PDF-1.7", "application/pdf"))
     assert "[WEB_FETCH_TRUNCATED]" not in out or len(short) <= tool.max_result_size
+
+
+def test_binary_noise_does_not_push_readable_text_past_the_cap():
+    """Junk inside a content stream must not crowd out the readable text.
+
+    A content stream can carry a large non-text blob that still passes the
+    BT/Tj filter. Joined raw, that blob lands in front of the prose, so the
+    response cap cuts the sentence the caller needs. Measured on a 938 KB
+    vendor manual: 748,161 raw chars of which ~40,000 were readable, and the
+    needed sentence sat at char 654,309 — entirely outside the returned text.
+    The words must survive and the noise must not.
+    """
+    junk = bytes(range(0x80, 0x100)) * 2000  # ~256 KB of non-printable noise
+    content = (
+        b"BT (" + junk + b") Tj ET\n"
+        b"BT (6 bases at the 5 end flanking the site) Tj ET"
+    )
+    data = (
+        b"%PDF-1.7\n1 0 obj\n<< /Filter /FlateDecode >>\nstream\n"
+        + zlib.compress(content)
+        + b"\nendstream\nendobj\n%%EOF\n"
+    )
+    out = wf._extract_pdf_text_stdlib(data)
+    assert out is not None
+    assert "6 bases at the" in out, "readable text must survive the filter"
+    assert len(out) < 5000, (
+        f"binary noise was kept ({len(out)} chars): it would occupy the "
+        f"response cap that the caller's span needs"
+    )

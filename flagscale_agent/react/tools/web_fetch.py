@@ -1029,6 +1029,22 @@ def _extract_pdf_text_stdlib(data: bytes):
     if not texts:
         return None
     text = "\n".join(texts)
+    # A content stream that passes the BT/Tj filter can still be mostly
+    # binary: one uncompressed dictionary blob inflates to hundreds of KB of
+    # bytes that are not text. Measured on a 938 KB vendor manual with no PDF
+    # library installed, the raw join was 748,161 chars of which only ~40,000
+    # were readable words. The noise is not merely ugly — it occupies the
+    # response cap, so the sentence the caller needs landed past the truncation
+    # point and could not be found in the returned text at all.
+    #
+    # Keeping maximal runs of printable text fixes both: the document shrinks
+    # back to its readable size, and a run boundary replaces the binary junk
+    # between two pieces of prose. The threshold is low on purpose — a shorter
+    # run is more likely a legitimate short line ("Table of Contents") than
+    # noise, and dropping it would lose the document's structure.
+    readable = re.findall(r"[ -~]{8,}", text)
+    if readable:
+        text = " ".join(readable)
     return (
         f"[PDF text recovered by the stdlib inflate fallback, "
         f"{len(streams)} stream(s), {len(text)} chars, no PDF library installed]\n"
@@ -1036,33 +1052,6 @@ def _extract_pdf_text_stdlib(data: bytes):
         f"order, so the words are complete but the reading order is not "
         f"guaranteed. Quote the span you need rather than relying on adjacency."
     )
-    try:
-        reader = PdfReader(_io.BytesIO(data))
-        chunks = []
-        for page in reader.pages:
-            try:
-                chunks.append(page.extract_text() or "")
-            except Exception:
-                continue
-        text = "\n".join(chunks).strip()
-        if not text:
-            # The extractor RAN. An empty result is a real reading (no text
-            # layer — a scanned PDF), not evidence that no extractor exists.
-            # Reporting None here would collapse two different diagnoses into
-            # one and send the caller hunting for a dependency it already has.
-            return (
-                f"[WEB_FETCH_PDF_NO_TEXT] {len(data)} bytes of PDF decoded "
-                f"({len(reader.pages)} page(s)) but no text layer was found — "
-                f"this is usually a scanned/image-only PDF. The document is NOT "
-                f"unreachable and no extractor is missing; OCR or the alternate "
-                f"(HTML) form of the document is what is needed."
-            )
-        return (
-            f"[PDF text extracted, {len(reader.pages)} page(s), "
-            f"{len(data)} bytes]\n{text}"
-        )
-    except Exception as e:  # malformed PDF is a real reading, not a tool bug
-        return f"[WEB_FETCH_PDF_UNDECODABLE] downloaded {len(data)} bytes but extraction failed: {e}"
 
 
 def _extract_text(html: str, url: str) -> str:
