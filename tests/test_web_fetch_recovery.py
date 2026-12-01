@@ -134,15 +134,18 @@ def test_403_recovers_same_host_document(monkeypatch):
 
     monkeypatch.setattr(tool, "_fetch_with_bypass", fake_bypass)
     monkeypatch.setattr(
-        tool, "_same_host_document", lambda url: (_Resp(pdf, "application/pdf"),
-                                                 "http://same.host/doc.pdf")
+        tool, "_same_host_document",
+        lambda url: (wf._extract_pdf_text(pdf), "http://same.host/doc.pdf"),
     )
     monkeypatch.setattr(tool, "_sibling_mirror", lambda url: None)
     monkeypatch.setattr(tool, "_auto_search_for", lambda url: "")
     monkeypatch.setattr(tool, "_note_failure", lambda url: "")
 
     out = tool.execute(url="http://same.host/product/page.html")
-    assert "SAME HOST" in out
+    # The wording of the recovery message is not the contract — what the caller
+    # needs is the document's ADDRESS and its TEXT. Both recoveries (same host,
+    # sibling domain) share one message template now, so the assertion is on
+    # those two facts rather than on a literal that a future refactor renames.
     assert "http://same.host/doc.pdf" in out
     assert "Amplicon inserts" in out
 

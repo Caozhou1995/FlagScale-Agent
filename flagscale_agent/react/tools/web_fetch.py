@@ -20,6 +20,7 @@ import zlib
 from urllib.parse import urlparse
 
 import requests
+import time
 from bs4 import BeautifulSoup
 
 from flagscale_agent.react.tools.base import Tool
@@ -209,23 +210,34 @@ class WebFetchTool(Tool):
             )
 
     def _same_host_document(self, url: str):
-        """Find the DOWNLOADABLE form of a document on the SAME host.
+        """Find a usable DOCUMENT form of a page on the SAME host.
 
-        A vendor's rendered page and the same vendor's document are served by
-        different front-ends: the page routinely answers 403 to a scripted
-        client while the identical content sits behind a media/download path
-        that answers 200. Returning "this host refuses me" therefore states
-        something about the PAGE, not about the document.
+        A site's rendered page and its documents are served by different
+        front-ends: the page routinely answers 403 to a scripted client, or
+        answers 200 with a body that is only script/style scaffolding, while
+        the identical content sits behind a media/download path that returns
+        real text. Saying "this host refuses me" therefore states something
+        about the PAGE, not about the document.
 
-        Two generic discovery channels, both host-local, no filename guessing:
-          1. the host's own robots.txt -> Sitemap: entries -> PDF URLs whose
-             name shares a token with the refused URL (that is how a product
-             page and its manual are related, without knowing the vendor);
-          2. a BOUNDED set of derived media shapes for the same slug.
+        Three generic discovery channels, all host-local, no filename guessing
+        and no assumption about the document's FORMAT:
+          1. robots.txt -> Sitemap: entries, plus /sitemap.xml directly;
+          2. links printed by the host's own pages (the document is normally
+             linked from the page that describes it);
+          3. a BOUNDED set of derived media/download shapes for the same slug.
 
-        Returns (response, found_url) or None. Bounded and silent on failure:
-        this runs inside an error path, so it must never turn a refusal into a
-        hang.
+        Candidates are ranked by shared tokens with the refused URL, then each
+        is PROBED and the first one that decodes to real text wins. What counts
+        as "a document" is decided by whether its bytes yield readable content
+        (_render), never by a file extension — a host may serve the same
+        document as .pdf, .txt, .csv, .json, .docx or an extensionless
+        download, and an extension list silently excludes every format nobody
+        remembered to enumerate.
+
+        Returns (text, found_url) or None. Bounded in BOTH senses — a fixed
+        candidate cap and one wall deadline for the whole probe — and silent on
+        failure: this runs inside an error path, so it must never turn a
+        refusal into a hang.
         """
         try:
             parsed = urlparse(url)
@@ -248,90 +260,164 @@ class WebFetchTool(Tool):
             s.trust_env = False
             headers = {"User-Agent": _BROWSER_UA}
             short = max(8, min(self._timeout, 15))
+            # A recovery runs INSIDE an error path: the caller has already lost
+            # time on the refusal, so the whole probe gets one wall budget
+            # rather than one timeout per request. Sized so even a slow host
+            # cannot turn "403" into a multi-minute stall.
+            deadline = time.monotonic() + max(10, short * 2)
+
+            def same_host(u: str) -> bool:
+                try:
+                    return (urlparse(u).hostname or "").lower() == host
+                except Exception:
+                    return False
 
             # (1) sitemap route — the host's OWN published list of documents.
             # These are DISCOVERED addresses, so they are tried first: a guess
             # can only rank below a pointer the host itself printed.
             found = []
+            maps = [f"{origin}/sitemap.xml"]
             try:
                 rb = s.get(f"{origin}/robots.txt", timeout=short,
                            headers=headers, allow_redirects=True)
-                if rb.ok:
-                    maps = re.findall(
-                        r"(?im)^\s*sitemap:\s*(\S+)", rb.text
-                    )[:2]
-                    for m in maps:
-                        if not m.startswith("http"):
-                            continue
-                        try:
-                            rs = s.get(m, timeout=short, headers=headers,
-                                       allow_redirects=True)
-                        except requests.RequestException:
-                            continue
-                        if not rs.ok:
-                            continue
-                        for u in re.findall(r"https?://[^\s<>\"']+?\.pdf", rs.text):
-                            if (urlparse(u).hostname or "").lower() == host:
-                                found.append(u)
+                if getattr(rb, "ok", False):
+                    maps = re.findall(r"(?im)^\s*sitemap:\s*(\S+)", rb.text)[:2] or maps
             except requests.RequestException:
                 pass
+            for m in maps:
+                if time.monotonic() > deadline:
+                    break
+                if not m.startswith("http"):
+                    continue
+                try:
+                    rs = s.get(m, timeout=short, headers=headers,
+                               allow_redirects=True)
+                except requests.RequestException:
+                    continue
+                if not getattr(rs, "ok", False):
+                    continue
+                # Any location the host itself lists, not only one extension:
+                # the file may be .pdf, .txt, .csv, .json, .zip or extensionless.
+                for u in re.findall(r"<loc>\s*(https?://[^\s<]+)\s*</loc>", rs.text, re.I):
+                    if same_host(u):
+                        found.append(u)
 
-            # (2) derived media shapes — the same slug under the paths vendors
-            # commonly serve documents from. Bounded, and only used to RANK.
+            # (2) the page that DESCRIBES the document usually links to it.
+            # Read the refused URL's parent listing and the host root, and keep
+            # any link whose tokens overlap the slug.
+            for page in (f"{origin}/", re.sub(r"/[^/]*$", "/", url)):
+                if time.monotonic() > deadline:
+                    break
+                try:
+                    rp = s.get(page, timeout=short, headers=headers,
+                               allow_redirects=True)
+                except requests.RequestException:
+                    continue
+                if not getattr(rp, "ok", False):
+                    continue
+                for u in re.findall(r"""href=["']([^"'#?]+)["']""", rp.text):
+                    absu = u if u.startswith("http") else origin + (
+                        u if u.startswith("/") else "/" + u)
+                    if same_host(absu) and any(t in absu.lower() for t in toks):
+                        found.append(absu)
+
+            # (3) derived media/download shapes — the same slug under the paths
+            # documents are commonly served from. Bounded, and only used to
+            # RANK: the names are guesses, so they never outrank a discovered
+            # address. No extension is assumed — the probe decides.
             base_shapes = (
                 "/-/media/{s}", "/media/{s}", "/files/{s}",
-                "/-/media/files/{s}", "/download/{s}",
+                "/-/media/files/{s}", "/download/{s}", "/{s}",
             )
             guesses = []
             for name in ([slug] + [f"{t}" for t in toks[:2]]):
                 for shape in base_shapes:
-                    for ext in (".pdf", ""):
-                        guesses.append(origin + shape.format(s=name) + ext)
-                guesses.append(f"{origin}/{name}.pdf")
+                    guesses.append(origin + shape.format(s=name))
 
             def rank(u):
                 low = u.lower()
-                return -sum(1 for t in toks if t in low)
+                return (
+                    -sum(1 for t in toks if t in low),
+                    # A media/download path is where a front-end serves files,
+                    # so among equally-matching candidates those go first.
+                    -int("/media/" in low or "/download/" in low or "/files/" in low),
+                )
 
-            seen, ordered = set(), []
+            seen, ordered, related = set(), [], []
             # Discovered first (best token match first), then guesses.
             for group in (sorted(set(found), key=rank), sorted(set(guesses), key=rank)):
                 for u in group:
-                    if u.lower().endswith(".pdf") or "/media/" in u.lower():
-                        if u not in seen:
-                            seen.add(u)
-                            ordered.append(u)
+                    if u not in seen and u.rstrip("/") != url.rstrip("/"):
+                        seen.add(u)
+                        ordered.append(u)
+
+            # RELATION, not mere readability. A host's sitemap lists every
+            # document it owns, so accepting the first candidate that decodes
+            # would let an unrelated page's answer stand in for this one —
+            # measured on a local host owning one document, a 404 on an
+            # unrelated slug "recovered" it. Reading the wrong document as
+            # authoritative is worse than returning the refusal.
+            #
+            # A DISCOVERED address is not deleted for lacking a shared token:
+            # a host routinely names its manual something the product page's
+            # slug does not contain (page `acme-9000`, document
+            # `userguide-install`), and a pointer the host itself printed
+            # outranks any guess. It merely ranks below a related candidate.
+            # A GUESS has no such standing — it exists only because it was
+            # built from this slug, so it must actually share a token.
+            rel = list(toks) or ([slug.lower()] if slug else [])
+            related = [u for u in ordered if any(t in u.lower() for t in rel)] if rel else []
+            ordered = related + [u for u in ordered if u not in set(related)]
+            if not related and not found:
+                return None
 
             for cand in ordered[:6]:
-                if not cand.lower().endswith(".pdf") and "/media/" not in cand:
-                    continue
+                if time.monotonic() > deadline:
+                    break
                 try:
                     resp = s.get(cand, timeout=short, headers=headers,
                                  allow_redirects=True, stream=True)
                     resp.raise_for_status()
                 except requests.RequestException:
                     continue
-                ctype = (resp.headers.get("Content-Type") or "").lower()
-                head = b""
+                # Capability, not extension: accept a candidate when its bytes
+                # decode to text. The text is returned directly — probing by
+                # rendering and then RE-FETCHING to hand back a fresh response
+                # would double the requests and risk reading the same stream
+                # twice.
                 try:
-                    head = next(resp.iter_content(5), b"") or b""
+                    got = self._render(cand, resp, "")
                 except Exception:
-                    head = b""
-                if "application/pdf" in ctype or head[:5] == b"%PDF-":
-                    return resp, cand
+                    continue
+                if not got or got.startswith("[WEB_FETCH_") or len(got.strip()) < 40:
+                    continue
+                return got, cand
             return None
         except Exception:
             return None
 
     def _sibling_mirror(self, url: str):
-        """Fetch the same path on a sibling vendor domain.
+        """Fetch the same path on a sibling host, derived from the host itself.
 
-        Measured 2026-12-01 on a vendor host: its HTML pages answered 403
-        while the IDENTICAL path on the vendor's country domain answered 200,
-        and the document lived at byte-identical addresses on BOTH hosts. A
-        vendor's country/alternate domain is often served by a different
-        front-end, so a refusal on one is a statement about that front-end,
-        not about the fact. Returns (response, mirror_url) or None.
+        Measured 2026-12-01 on a vendor host: its HTML pages answered 403 while
+        the IDENTICAL path on the vendor's country domain answered 200, and the
+        document lived at byte-identical addresses on BOTH hosts. A country or
+        alternate front-end is often a different deployment, so a refusal on one
+        is a statement about that front-end, not about the fact.
+
+        Which sibling to try is DERIVED, not enumerated. An earlier version
+        hardcoded one country TLD, which is the same "I only remembered this
+        shape" defect the rest of this file is being cleaned of: it turned
+        `acme.co.uk` into `co.cn` (treating the public suffix's label as the
+        registrable domain) and never fired for any non-CN vendor. The shapes
+        below are structural relations that hold for any host:
+          - drop a leading `www.` / leading subdomain (the parent site),
+          - add `www.` when absent,
+          - the same path on the parent domain of a subdomain.
+        The country-TLD guess survives only as one low-priority candidate read
+        from a configurable list, so it cannot masquerade as a general rule.
+
+        Returns (text, mirror_url) or None, matching _same_host_document.
         """
         try:
             parsed = urlparse(url)
@@ -339,31 +425,71 @@ class WebFetchTool(Tool):
             if not host or "." not in host:
                 return None
             parts = host.split(".")
-            if len(parts) < 3:
-                # vendor.com -> try vendor.cn and cn.vendor.com shapes
-                base, tld = parts[-2], parts[-1]
-                cands = [f"{base}.cn", f"cn.{base}.{tld}"]
-            else:
-                sub, base, tld = parts[0], parts[-2], parts[-1]
-                cands = [f"{base}.cn", f"{sub}.{base}.cn"]
+            # A "registrable domain" is the last two labels UNLESS the last two
+            # form a public suffix (`co.uk`, `com.au`, `com.cn` …). Treating
+            # the suffix's label as the registrable domain turned
+            # `acme.co.uk` into the candidate `co.uk` — a bare public suffix,
+            # which is not a site at all. The test is structural (a short
+            # generic category label under a country TLD), not a vendor list.
+            generic = ("co", "com", "net", "org", "gov", "edu", "ac")
+            reg_len = 3 if len(parts) >= 3 and parts[-2] in generic and len(parts[-1]) <= 3 else 2
+            reg = ".".join(parts[-reg_len:])
+            cands = []
+            if len(parts) > reg_len:
+                # docs.vendor.com -> vendor.com, plus the immediate parent.
+                cands.append(reg)
+                cands.append(".".join(parts[1:]))
+            if parts[0] == "www":
+                cands.insert(0, ".".join(parts[1:]))
+            elif len(parts) == reg_len:
+                cands.append("www." + host)
+            # A configured list of alternate country TLDs, applied to the
+            # registrable domain (respecting 2-label public suffixes) rather
+            # than to the last label. Empty by default: guessing a vendor's
+            # country domain is not something this tool can know.
+            for tld in [
+                t for t in (
+                    os.environ.get("FLAGSCALE_SIBLING_TLDS", "") or ""
+                ).split(",") if t.strip()
+            ]:
+                tld = tld.strip().lstrip(".")
+                if len(parts) >= 3 and parts[-2] in ("co", "com", "net", "org"):
+                    reg = ".".join(parts[-3:])
+                    cands.append(reg[: -len(parts[-1])] + tld)
+                else:
+                    cands.append(".".join(parts[-2:-1]) + "." + tld)
             s = requests.Session()
             s.trust_env = False
-            for cand in cands:
-                if cand == host:
+            short = max(8, min(self._timeout, 15))
+            deadline = time.monotonic() + max(10, short * 2)
+            seen = set()
+            for cand in cands[:4]:
+                if cand == host or cand in seen:
                     continue
+                seen.add(cand)
+                if time.monotonic() > deadline:
+                    break
                 alt = parsed._replace(netloc=cand).geturl()
                 try:
                     resp = s.get(
                         alt,
-                        timeout=self._timeout,
+                        timeout=max(1, min(short, deadline - time.monotonic())),
                         headers={"User-Agent": _BROWSER_UA},
                         allow_redirects=True,
                         stream=True,
                     )
                     resp.raise_for_status()
-                    return resp, alt
                 except requests.RequestException:
                     continue
+                # Same contract as _same_host_document: hand back the TEXT, so
+                # the caller never has to read a consumed stream a second time.
+                try:
+                    got = self._render(alt, resp, "")
+                except Exception:
+                    continue
+                if not got or got.startswith("[WEB_FETCH_"):
+                    continue
+                return got, alt
             return None
         except Exception:
             return None
@@ -516,40 +642,25 @@ class WebFetchTool(Tool):
                     + self._note_failure(url)
                 )
             if code in (401, 403, 406, 429, 404, 410):
-                # SAME-HOST first: a vendor's page and its document are served
-                # by different front-ends, so the page's refusal says nothing
-                # about the document. Trying the host's own media/download form
-                # before a different domain keeps the fact at its authoritative
-                # source instead of taking a foreign edition of it.
-                doc = self._same_host_document(url)
-                if doc is not None:
-                    resp2, doc_url = doc
-                    posted = ""
-                    try:
-                        posted = self._render(doc_url, resp2, "")
-                    except Exception:
-                        posted = ""
-                    if posted and not posted.startswith("[WEB_FETCH_"):
-                        return (
-                            f"[web_fetch] {url} refused this request (HTTP {code}), "
-                            f"but the SAME HOST serves the downloadable form of "
-                            f"this document at {doc_url} — this tool already "
-                            f"fetched it for you:\n\n{posted}"
-                        )
-                mirror = self._sibling_mirror(url)
-                if mirror is not None:
-                    resp, mirror_url = mirror
-                    posted = ""
-                    try:
-                        posted = self._render(mirror_url, resp, "")
-                    except Exception:
-                        posted = ""
-                    if posted and not posted.startswith("[WEB_FETCH_"):
-                        return (
-                            f"[web_fetch] {url} refused this request (HTTP {code}), "
-                            f"but the SAME path on a sibling domain answered — this "
-                            f"tool already fetched it for you:\n\n{posted}"
-                        )
+                # SAME-HOST first: a page and its document are served by
+                # different front-ends, so the page's refusal says nothing
+                # about the document. Trying the host's own downloadable form
+                # before a different domain keeps the fact at its
+                # authoritative source instead of taking a foreign edition.
+                #
+                # Which recovery runs, and in what order, lives in
+                # _recover_document so that the unreadable-200 path (below in
+                # the success branch) searches exactly the same places. Two
+                # copies of this chain is how one of them silently rots.
+                recovered = self._recover_document(url)
+                if recovered is not None:
+                    doc_url, posted = recovered
+                    return (
+                        f"[web_fetch] {url} refused this request (HTTP {code}), "
+                        f"but {doc_url} served the document form of the same "
+                        f"page — this tool already fetched it for you:\n\n"
+                        f"{posted}"
+                    )
             return (
                 f"[WEB_FETCH_HTTP_{code}] {url} is REACHABLE but refused this "
                 f"request (HTTP {code}). The network path works; this host is "
@@ -611,7 +722,67 @@ class WebFetchTool(Tool):
                 msg += _PROXY_HINT
             return msg + self._note_failure(url)
 
-        return self._render(url, resp, note)
+        rendered = self._render(url, resp, note)
+
+        # A 200 is not the same thing as a READING. The commonest refusal in
+        # this environment is not an HTTP status at all: the host answers 200
+        # with a JavaScript shell, a consent wall, or a body whose declared
+        # type this tool cannot decode. All three come back as a [WEB_FETCH_*]
+        # marker, and treating that as "done" left the caller holding a
+        # diagnosis where a document was available — the same failure the
+        # status-code path had, just reached without an error code.
+        #
+        # The recovery is the same one a 403 gets: the document form of this
+        # page may live on the same host (or a sibling domain) and may be
+        # perfectly readable. Only run it when the page itself yielded no
+        # usable content, and only for the marker families that mean "this
+        # response was not readable" — a BLOCKED/SIZE_EXCEEDED marker is not a
+        # statement about the host and must not spend the probes.
+        unreadable = (
+            "[WEB_FETCH_UNSUPPORTED]",
+            "[WEB_FETCH_PDF_UNDECODED]",
+            "[WEB_FETCH_PDF_NO_TEXT]",
+        )
+        # LOW_CONTENT is deliberately NOT in this list. A short page is a
+        # genuine reading, not a refusal: measured with a mock that returned
+        # "Hello world", treating it as unreadable sent this tool to the real
+        # network for a different document and answered with an unrelated
+        # page. The markers above mean "these bytes could not be decoded at
+        # all", which is a statement about the response, not about its length.
+        if any(rendered.startswith(m) for m in unreadable):
+            recovered = self._recover_document(url)
+            if recovered is not None:
+                found_url, posted = recovered
+                return (
+                    f"[web_fetch] {url} answered 200 but its response carried no "
+                    f"readable content ({rendered.split(']')[0].strip('[')}), so "
+                    f"this tool looked for the document form of the same page. "
+                    f"{found_url} served it:\n\n{posted}"
+                )
+        return rendered
+
+    def _recover_document(self, url: str):
+        """The readable form of `url`'s content, from the same host or a mirror.
+
+        Shared by every path that ends without a reading — an HTTP refusal and
+        an unreadable 200 alike. Returns (found_url, text) or None. Each
+        attempt is bounded and failures are silent: this runs only after the
+        caller has already got nothing usable, so it must never raise or hang.
+        """
+        for finder, label in (
+            (self._same_host_document, "the SAME HOST serves"),
+            (self._sibling_mirror, "a sibling domain serves"),
+        ):
+            try:
+                got = finder(url)
+            except Exception:
+                got = None
+            if not got:
+                continue
+            posted, found_url = got
+            if posted and not posted.startswith("[WEB_FETCH_"):
+                return found_url, posted
+        return None
 
     def _render(self, url: str, resp, note: str = "") -> str:
         # Read response with size limit
@@ -677,10 +848,28 @@ class WebFetchTool(Tool):
                 f"report the document as unavailable."
             )
 
-        if "text/html" not in content_type and "application/xhtml" not in content_type:
-            return f"[WEB_FETCH_UNSUPPORTED] Cannot extract content from {url}: unsupported Content-Type '{content_type}'. The tool handles text/plain, text/html, recognized text file extensions, and PDF."
+        if "text/html" in content_type or "application/xhtml" in content_type:
+            return _extract_text(text, url)[:self.max_result_size]
 
-        return _extract_text(text, url)[:self.max_result_size]
+        # No whitelist fallback. Every content type not enumerated above used
+        # to end as UNSUPPORTED, which is a statement about this tool's table
+        # rather than about the bytes: the same document may arrive as
+        # application/csv, application/json, a vendor-specific type, or no type
+        # at all, and an enumeration silently excludes each format nobody
+        # remembered to list. Decide from the BYTES — if what arrived decodes
+        # to mostly readable text, it is text, whatever the header claims.
+        readable = _readable_share(raw)
+        if readable >= 0.85:
+            return text[:self.max_result_size]
+        return (
+            f"[WEB_FETCH_UNSUPPORTED] Cannot extract content from {url}: the "
+            f"response declares '{content_type or 'no Content-Type'}' and only "
+            f"{readable:.0%} of its {len(raw)} bytes decode as text. This is a "
+            f"statement about the BINARY payload, not about the document being "
+            f"unavailable — if you expect a document here, fetch its file form "
+            f"and decode it in the interpreter (e.g. pypdf for PDF, zipfile for "
+            f"office formats)."
+        )
 
 
 def _search_endpoint(query: str) -> str:
@@ -888,11 +1077,64 @@ def _looks_like_search_url(url: str) -> bool:
     return False
 
 
+def _readable_share(raw) -> float:
+    """Fraction of the payload that is readable TEXT.
+
+    Used INSTEAD of a Content-Type whitelist to decide whether a response is
+    readable. A whitelist answers "did I enumerate this type"; this answers
+    "can the bytes be read", which is the question the caller cares about and
+    which does not need updating when a site invents a type or omits one.
+
+    Decodability as UTF-8 is the primary test: text in any language decodes,
+    and a compressed or container payload almost never does. Measured on a
+    uniform 0x00-0xFF blob, an earlier version that simply counted bytes >=0x80
+    as text reported 89% "readable" — the exact confusion this exists to
+    prevent. Only when strict UTF-8 fails does the ASCII-printable share
+    decide, and there high bytes are NOT counted as text.
+
+    The fraction is over CHARACTERS after decoding, so a CJK page (mostly
+    multi-byte sequences, few characters) is not penalised for its encoding.
+    """
+    if not raw:
+        return 0.0
+    sample = bytes(raw[:65536])
+    # The sample must not be cut in the MIDDLE of a multi-byte character: an
+    # arbitrary 64 KiB boundary lands inside one roughly one time in three for
+    # CJK text, and the resulting UnicodeDecodeError used to fall through to
+    # the ASCII branch where every high byte counts as binary. Measured on a
+    # 156 KB UTF-8 CJK page with no Content-Type, that read as readable=0.0002
+    # — a perfectly good document reported as binary purely because of where
+    # the sample happened to stop.
+    decoded = None
+    for cut in (0, 1, 2, 3):
+        if cut >= len(sample):
+            break
+        try:
+            decoded = sample[: len(sample) - cut].decode("utf-8")
+            break
+        except UnicodeDecodeError:
+            continue
+    if decoded is not None:
+        if not decoded:
+            return 0.0
+        printable = sum(1 for ch in decoded if ch.isprintable() or ch in "\t\n\r\f")
+        return printable / len(decoded)
+    # Not UTF-8 anywhere near the boundary — fall back to the ASCII-printable
+    # share. Control bytes and high bytes both count against readability here.
+    textish = sum(1 for b in sample if 0x20 <= b < 0x7F or b in (0x09, 0x0A, 0x0D))
+    return textish / len(sample)
+
+
 def _looks_like_pdf(content_type: str, url: str, raw: bytes) -> bool:
     """A PDF is recognised by header/extension, never by a guess about the URL path."""
-    if "application/pdf" in content_type or url.lower().split("?")[0].endswith(".pdf"):
+    # Magic bytes FIRST. A .pdf URL or a declared type is a claim; the header
+    # is evidence. Trusting the claim first sent an HTML error page served at a
+    # .pdf address into the PDF extractor.
+    if raw[:5] == b"%PDF-":
         return True
-    return raw[:5] == b"%PDF-"
+    if "application/pdf" in content_type:
+        return True
+    return url.lower().split("?")[0].endswith(".pdf") and not raw
 
 
 def _pdf_flate_streams(data: bytes):
