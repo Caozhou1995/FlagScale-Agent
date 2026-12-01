@@ -15,7 +15,7 @@
 """Task contract — the single shared substrate of the multi-agent design.
 
 Every layer (single-machine spawn, cross-machine summon, market, swarm) is a
-consumer of this one data structure: a "game" is a contract plus a set of
+caller of this one data structure: a "game" is a contract plus a set of
 players. Freezing the contract (its Python form for in-process use + its JSON
 wire form for cross-machine use) makes every upper layer a fill-in-the-blank.
 

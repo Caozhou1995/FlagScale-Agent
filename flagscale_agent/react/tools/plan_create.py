@@ -189,7 +189,7 @@ _FRAME_STEP_ACCEPTANCE = [
     "test/verify harness or the repo's own suite is present, USE it as the check, run it "
     "early and after each change — a hand-rolled check that shadows it doubles the cost "
     "and can still miss the contract. Document the deliverable's usage (a README or "
-    "docstring) when a consumer will run it without you. (e) Qualifier extraction: name "
+    "docstring) when someone else will run it without you. (e) Qualifier extraction: name "
     "every qualifier in the "
     "task (a point in "
     "time, a version, a subset, a metric definition, a named tool/model instance), "
@@ -210,11 +210,11 @@ _FRAME_STEP_ACCEPTANCE = [
     "ran it. An entry with no executed probe is a sentence, not a check; one claiming the "
     "result you expect is not a check either. Close-out reviews this list clause by clause, "
     "not your memory of it. A face you silence (a flag that quiets output, a stream you stop "
-    "printing) is a face the consumer still reads and you no longer check.",
+    "printing) is a face that still gets read and you no longer check.",
     "Reading ledger. When the output FORM is genuinely open (two readings that would "
     "produce different bytes), do not pick one and build around it. List the readings "
     "first, each pinned to the task text's own words, plus the artifact each would "
-    "produce; then run a dominance test against the consumer's own material — does one "
+    "produce; then run a dominance test against the task's own material — does one "
     "reading make the other impossible, or does its artifact satisfy the other's "
     "acceptance test too? First determine which direction the comparison penalizes: cover "
     "both readings only when extra output is ignored; when extras are penalized, cover "

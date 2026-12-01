@@ -141,10 +141,10 @@ def _missing_labels(covers) -> list:
                    "you actually exercised)")
     if not covers.has_defining_field_subslot:
         out.append("W2(need DEFINING-FIELD: <the field that DEFINES the category "
-                   "a consumer assigns to my artifact> -> <the proxy evidence I "
+                   "a reader assigns to my artifact> -> <the proxy evidence I "
                    "based the assignment on> -> <that field's value on a POSITIVE "
                    "example AND on a NEGATIVE one>, or an explicit 'no category "
-                   "assignment in this task' when no consumer classifies it)")
+                   "assignment in this task' when nothing classifies it)")
     if not covers.has_stated_shipped_subslot:
         out.append("W2(need STATED-VS-SHIPPED: <EVERY constraint YOU STATED this "
                    "task, one line each; a stated one left off leaves this "
@@ -448,7 +448,7 @@ def _review_labels_present(args: dict) -> _ReviewCoverage:
                   blob, re.I)
         or re.search(r"\bno\b[^\n]{0,40}\bcategory\b[^\n]{0,30}\bassignment\b",
                      blob, re.I)
-        or re.search(r"\bno\b[^\n]{0,40}\bclassif\w*[^\n]{0,30}\bconsumer\b",
+        or re.search(r"\bno\b[^\n]{0,40}\bclassif\w*[^\n]{0,30}\breader\b",
                      blob, re.I)
         or re.search(r"\bno\b[^\n]{0,40}\bdefin\w*[^\n]{0,20}\bfield\b",
                      blob, re.I)

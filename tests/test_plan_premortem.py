@@ -46,7 +46,7 @@ class TestFrameStepPremortem:
         # by a hand-rolled check.
         t = _frame_text()
         assert "harness" in t
-        assert "use it as the grader" in t.lower()
+        assert "use it as the check" in t.lower()
 
     def test_premortem_is_unconditional_guidance(self):
         # No workspace detection: the guidance is static text on the frame step.

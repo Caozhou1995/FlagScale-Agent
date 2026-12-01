@@ -47,7 +47,7 @@ Key design decisions:
   • 50% → run-late checkpoint: compile/build success proves an intermediate,
     not the deliverable. Exercise the simplest end-to-end path NOW; a bug
     found now costs minutes, found at 90% it costs the task.
-  • 75% → cold-consumer checkpoint: the finish line has no room for a
+  • 75% → cold-reader checkpoint: the finish line has no room for a
     PREDICTED outcome. If a path was never run, the agent's own "this will
     fail" is an unverified claim about to ship — run it and paste the command
     + output (evidence binding, not a yes/no answer).
@@ -512,7 +512,7 @@ class FirstE2eRunGuard(Guard):
         return self._verdict_for(stats, ctx)
 
     def accept_override(self, reason: str, ctx: GuardContext) -> bool:
-        """75% (cold-consumer) releases are EVIDENCE-bound; 25%/50% are
+        """75% (cold-reader) releases are EVIDENCE-bound; 25%/50% are
         PROGRESS-bound.
 
         Observed escape this closes (2026-10-26, two independent trials): the

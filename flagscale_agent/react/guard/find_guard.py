@@ -428,7 +428,7 @@ def _blank_heredocs(cmd: str) -> tuple[str, list[str]]:
     Returns `(blanked_text, bodies)` where `bodies` are the raw heredoc body
     texts (in order). A heredoc body is DATA for most readers (cat, python),
     but a SCRIPT for a shell/executor reading stdin (`bash <<EOF`,
-    `ssh host <<EOF`) — callers re-scan bodies when such a consumer is
+    `ssh host <<EOF`) — callers re-scan bodies when such a caller is
     present.
     """
     bodies: list[str] = []

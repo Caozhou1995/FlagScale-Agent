@@ -678,7 +678,7 @@ class AgentKernel:
                             "question: which requirement did that chain "
                             "conclude, and are you about to drop, weaken or "
                             "special-case any of it? If so, the requirement "
-                            "stays — a guess about what a consumer will accept "
+                            "stays — a guess about what a reader will accept "
                             "is not evidence against it."
                         )
                         d.display.warn(

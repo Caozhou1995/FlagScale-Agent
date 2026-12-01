@@ -74,7 +74,7 @@ NEXT command depends on, a health-check settle window), proceed with:
   _override_reason: <your concrete reason — any non-trivial explanation is accepted>
 
 A wait is the right foreground tool only when nothing else can proceed in
-parallel and the consumer cannot poll a job handle."""
+parallel and you cannot poll a job handle yourself."""
 
 
 def _parse_duration(token: str) -> float | None:

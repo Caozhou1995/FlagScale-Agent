@@ -916,7 +916,7 @@ class PostEditFarEndGuard(Guard):
             "Put the missing item into the file NOW. If you cannot name the "
             "exact line that satisfies each decision your thinking made, you "
             "have NOT verified this write and it is not done.",
-            "  · will the consumer actually read it at this exact path?",
+            "  · will it actually be read back at this exact path?",
             "  · FORM contract — form drift (format/units/naming/structure/source) "
             "fails SILENTLY while functional tests stay green: your paraphrase of "
             "the rule can pass while the verbatim rule fails. Re-list the task's "
@@ -1188,10 +1188,10 @@ class PostEditFarEndGuard(Guard):
                     line = (
                         f"program-output probe: {summary} — this measures ONE "
                         "reading only: did your transform return the input "
-                        "BYTE-IDENTICAL. That is NOT the question a consumer that "
+                        "BYTE-IDENTICAL. That is NOT the question a reader that "
                         "RE-PARSES the input and re-emits it (then compares) asks: "
-                        "for such a consumer, byte-'preserved' output is the WRONG "
-                        "form whenever the input was not already in that consumer's "
+                        "for such a reader, byte-'preserved' output is the WRONG "
+                        "form whenever the input was not already in that reader's "
                         "canonical form. Do NOT read PRESERVED as 'my output form is "
                         "correct' — first settle which reading THE TASK TEXT itself "
                         "states, then match that one."
@@ -1201,7 +1201,7 @@ class PostEditFarEndGuard(Guard):
                         line += (
                             " (" + ", ".join(modified) + " came back altered: "
                             "that can be over-modification OR exactly the "
-                            "canonical re-emission the consumer wants — the "
+                            "canonical re-emission the reader wants — the "
                             "benign corpus is not your contract either way.)")
                     return f"measured now: PASS — {line}"
             return "measured now: PASS"
@@ -1302,7 +1302,7 @@ class PostEditFarEndGuard(Guard):
         extension in its source). Never raises; silent on env errors.
 
         The trigger is INTERFACE-shaped, not literal-shaped: any argv/stdin
-        consumer counts. The real filter.py that motivated this probe binds
+        reader counts. The real filter.py that motivated this probe binds
         `def main(argv): path = argv[1]` + `main(sys.argv)` — the literal
         `sys.argv[1]` never appears in its source, so a literal-only gate
         silently misses it (observed in R5 trial JRwn6h8: guard fired
@@ -1351,7 +1351,7 @@ class PostEditFarEndGuard(Guard):
         Interface-shaped, not literal-shaped: `def main(argv): argv[1]` +
         `main(sys.argv)` consumes argv without ever writing `sys.argv[1]`.
         Signals: sys.argv reference, argv parameter binding, stdin, argparse.
-        Read-only false-positive cost: a non-consumer matching a signal just
+        Read-only false-positive cost: a non-matching file just
         gets a bounded advisory probe (verdicts are observations, not gates).
         """
         for sig in (

@@ -168,7 +168,7 @@ That is finding #3:
  (its runtime under a stated limit, its accuracy against the supplied
  reference, its resource cost) that the agent never EXECUTED a measurement of.
  Passing the task's static checks (exists, right format, own tests green)
- proves ADMISSIBLE, never GOOD: the consumer's standard asks "does it finish
+ proves ADMISSIBLE, never GOOD: the task's own standard asks "does it finish
  inside the stated time, produce the quality asked for". If the transcript
  shows no executed measurement of that property — a benchmark run, a scored
  comparison against the supplied reference, a timed execution of the delivered

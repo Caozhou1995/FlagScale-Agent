@@ -212,7 +212,7 @@ class TestFormContractNudge:
         assert v is not None
         assert "FAR end" in v.message
         assert "valid-for-type" in v.message
-        assert "will the consumer actually read it at this exact path?" in v.message
+        assert "will it actually be read back at this exact path?" in v.message
 
     def test_cold_consumer_probe_present(self, guard):
         """Before done, become a stranger who just received the artifact: cat the
