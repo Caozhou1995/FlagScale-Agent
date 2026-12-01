@@ -112,9 +112,10 @@ class TestBudget:
         #   "如果要抬的话，不得超过200") for the dominance-penalty rule.
         # Pinning the number keeps a later edit from quietly raising it again;
         # every future raise must be re-authorized and this line updated with it.
-        #   53_360 -> 53_860 (2026-12-01) USER-AUTHORIZED +500 (search-first route rule).
-        assert p.PROMPT_BUDGET == 53_860, (
-            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 53_860")
+        #   53_360 -> 53_860 (2026-12-01) USER-AUTHORIZED +500 (search-first route rule);
+        #   53_860 -> 53_960 (2026-12-01) USER-AUTHORIZED +100 (remembered diagram is not a quote).
+        assert p.PROMPT_BUDGET == 53_960, (
+            f"budget changed to {p.PROMPT_BUDGET}; the authorized value is 53_960")
 
     def test_e10_cost_is_bounded(self):
         """E10 itself must stay inside the authorized slack (~214 chars). A

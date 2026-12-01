@@ -164,10 +164,11 @@ def test_e8_was_seated_without_raising_the_budget():
     # ("给你抬高200预算") to seat the guessed-consumer-ranks-last clause.
     # RULING RECORDED (2026-12-01): 53_300 -> 53_360, USER-AUTHORIZED (+200 cap)
     # ("如果要抬的话，不得超过200") for the dominance-penalty-must-be-stated rule.
-    # RULING RECORDED (2026-12-01): 53_360 -> 53_860, USER-AUTHORIZED +500
+    # RULING RECORDED (2026-12-01): 53_360 -> 53_860, USER-AUTHORIZED +500;
+    # then 53_860 -> 53_960, USER-AUTHORIZED +100 ("把缺口补上，抬高100预算")
     # ("我再给你提升500预算，要求是把网络搜索这个意识进到prompt里") to seat the
     # search-first / 403-is-not-absent route rule in the E1 paragraph.
-    assert PROMPT_BUDGET == 53_860, (
+    assert PROMPT_BUDGET == 53_960, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )

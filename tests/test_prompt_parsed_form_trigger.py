@@ -114,9 +114,10 @@ class TestBudget:
         # guessed-consumer-ranks-last clause.
         # 53_360 (2026-12-01): USER-AUTHORIZED (+200 cap, "不得超过200") for the
         # dominance-penalty-must-be-stated rule.
+        # 53_960 (2026-12-01): +100 USER-AUTHORIZED ("把缺口补上，抬高100预算") on top of
         # 53_860 (2026-12-01): USER-AUTHORIZED +500 ("我再给你提升500预算，要求是把网络
         # 搜索这个意识进到prompt里") for the search-first / 403-is-not-absent route rule.
-        assert prompt_mod.PROMPT_BUDGET == 53_860
+        assert prompt_mod.PROMPT_BUDGET == 53_960
 
     def test_not_over_budget(self):
         assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET
