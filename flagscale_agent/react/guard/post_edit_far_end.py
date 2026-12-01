@@ -1193,8 +1193,8 @@ class PostEditFarEndGuard(Guard):
                         "for such a consumer, byte-'preserved' output is the WRONG "
                         "form whenever the input was not already in that consumer's "
                         "canonical form. Do NOT read PRESERVED as 'my output form is "
-                        "correct' — first decide which reading the task's checker "
-                        "uses, then match it."
+                        "correct' — first settle which reading THE TASK TEXT itself "
+                        "states, then match that one."
                     )
                     modified = [e for e, v in prog.items() if v == "MODIFIED"]
                     if modified:
@@ -1239,7 +1239,7 @@ class PostEditFarEndGuard(Guard):
                 "measured now: round-trip DIFFERS — the written bytes are NOT "
                 "the parser's canonical form (form drift: whitespace/quoting/"
                 "key order/indentation). Observation, not a gate: if the task "
-                "or its checker requires canonical form, re-serialize now "
+                "text requires canonical form, re-serialize now "
                 "(one edit away); if it preserves bytes, ignore this line."
             )
         return None

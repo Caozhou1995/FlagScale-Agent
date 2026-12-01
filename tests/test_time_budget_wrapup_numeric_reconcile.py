@@ -59,7 +59,7 @@ def test_80_wrapup_demands_limit_vs_measured_reconciliation():
     flat = _flat(v.message)
     assert "WRAP-UP WINDOW" in flat
     # the decisive pair must be named: task's own limit vs own last measurement
-    assert "reconcile the ONE number that decides the grade" in flat
+    assert "reconcile the ONE number the task itself fixes" in flat
     assert "the limit the TASK ITSELF states" in flat
     assert "your OWN last measurement" in flat
     # and the two escapes the loss runs actually used must be pre-empted

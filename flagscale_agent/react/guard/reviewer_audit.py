@@ -124,7 +124,7 @@ records contain the task text. List every requirement it states — each numeric
 bound, size cap, format rule, named output file, named tool to use. For EACH,
 check the transcript shows a runnable assertion the agent actually EXECUTED
 against the artifact it will deliver (a grep, a byte count, a run of the
-shipped checker — not a mention). If a stated requirement has no executed
+command the task itself names — not a mention). If a stated requirement has no executed
 assertion, that is finding #1:
   VIOLATION: G1 "Compile every numeric bound the task text states into a
              runnable assertion" — the task states "<requirement>" but no

@@ -455,7 +455,7 @@ class TimeBudgetGuard(Guard):
                 "  1. Make sure a COMPLETE, valid result is written through to its "
                 "required delivery path RIGHT NOW — a crude-but-complete answer that "
                 "is banked beats a perfect one that never gets saved.\n"
-                "  1b. Then reconcile the ONE number that decides the grade: the limit "
+                "  1b. Then reconcile the ONE number the task itself fixes: the limit "
                 "the TASK ITSELF states on the left, the value your OWN last "
                 "measurement produced on the right. A violation there is the whole "
                 "remaining job — do not re-architect anything else, and do not "
