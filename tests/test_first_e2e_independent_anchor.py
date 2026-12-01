@@ -28,7 +28,7 @@ def test_75_message_keeps_run_requirement():
     # evidence" without requiring the artifact to actually be exercised loses the
     # run-late protection this rung was created for.
     assert "Run it NOW" in _MSG_75
-    assert "COLD-CONSUMER" in _MSG_75
+    assert "COLD-READER" in _MSG_75
 
 
 def test_75_message_accepts_honest_self_anchor_confession():

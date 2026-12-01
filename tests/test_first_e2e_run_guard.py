@@ -211,7 +211,7 @@ class TestFirstE2eRunMessageContent:
         assert "FIRST-EXERCISE" not in _MSG_25
 
     def test_msg_75_cold_consumer_evidence_binding(self):
-        assert "COLD-CONSUMER checkpoint" in _MSG_75
+        assert "COLD-READER checkpoint" in _MSG_75
         # the prediction-vs-run distinction is the whole point
         assert "predict" in _MSG_75.lower()
         # anchor is the consumer's command cold-reloaded from the delivery path

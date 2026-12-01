@@ -15,7 +15,7 @@ This tool answers one question mechanically:
   "Given a set of candidate conventions and a set of observations (inputs), do any
    of those observations actually SEPARATE the candidates?"
 
-If yes, it prints the separating observations -- run those through the consumer's
+If yes, it prints the separating observations -- run those through the task's
 own reference path and the answer falls out. If no, it says so, and the only
 defensible move left is the minimal-uncertainty default (add no unrequested
 transformation).
@@ -46,13 +46,13 @@ def apply_convention(expr, x):
 
 
 def apply_collapse(expr, v):
-    """Map a convention's output to the FINAL observable the consumer compares.
+    """Map a convention's output to the FINAL observable the check compares.
 
     This matters: two conventions can differ at the input level yet collapse to
     the SAME observable after the pipeline (same label, same file bytes, same
     rounded value). Discriminability must be judged on the observable, never on
     the intermediate array -- otherwise the tool reports a separation that the
-    consumer cannot see.
+    you cannot see.
     """
     if not expr:
         return v
@@ -103,7 +103,7 @@ def main():
     ap.add_argument("--tol", type=float, default=1e-9)
     ap.add_argument("--collapse", default=None,
                     help="expression mapping a convention's output `v` to the FINAL "
-                         "observable the consumer compares (e.g. 'np.argmax(v)'). "
+                         "observable the check compares (e.g. 'np.argmax(v)'). "
                          "Discriminability is judged on this, not on v.")
     ap.add_argument("--demo", action="store_true")
     args = ap.parse_args()
@@ -148,7 +148,7 @@ def main():
     if sep:
         print(f"VERDICT: SEPARABLE -- these inputs separate the candidates: "
               f"{[r[0] for r in sep]}")
-        print("To decide, run those inputs through the CONSUMER'S OWN reference")
+        print("To decide, run those inputs through the TASK'S OWN reference")
         print("path -- the pipeline that produced the values the answer is compared")
         print("against: the author's reference/solve program, a shipped sample")
         print("output, or a golden artifact.")

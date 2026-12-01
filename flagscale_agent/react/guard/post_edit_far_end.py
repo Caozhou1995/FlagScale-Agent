@@ -922,7 +922,7 @@ class PostEditFarEndGuard(Guard):
             "the rule can pass while the verbatim rule fails. Re-list the task's "
             "form phrases for this file VERBATIM and check each against the "
             "written bytes — now, at write time, while the fix is still one edit away.",
-            "  · COLD-CONSUMER probe — before you call anything done, become a "
+            "  · COLD-READER probe — before you call anything done, become a "
             "stranger who has just received this artifact: `cat` the ACTUAL product "
             "file (not your own summary of it) and confirm the thing is really "
             "there and really in the required format. Reading back your own "

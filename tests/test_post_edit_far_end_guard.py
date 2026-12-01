@@ -221,7 +221,7 @@ class TestFormContractNudge:
         v = guard.check_post(_ctx(path="cfg/exp.yaml",
                                   result="Wrote 10 chars to cfg/exp.yaml"))
         assert v is not None
-        assert "COLD-CONSUMER" in v.message
+        assert "COLD-READER" in v.message
         assert "cat" in v.message
 
     def test_side_effect_sweep_present(self, guard):
@@ -253,7 +253,7 @@ class TestSingleHomeInvariant:
         v = guard.check_post(_ctx(path="filter.py",
                                   result="Successfully edited filter.py"))
         assert v is not None
-        assert "COLD-CONSUMER" in v.message
+        assert "COLD-READER" in v.message
         assert "SIDE-EFFECT" in v.message
 
     def test_inject_names_no_parser_oracle(self, guard):
@@ -794,7 +794,7 @@ class TestEffectBranch:
         (tmp_path / "filter.py").write_text("x = 1\n", encoding="utf-8")
         v = guard.check_post(self._shell())
         assert v is not None and v.action == "inject"
-        assert "COLD-CONSUMER" in v.message
+        assert "COLD-READER" in v.message
         assert "SIDE-EFFECT" in v.message
 
     def test_shared_lines_do_not_restate_prompt_doctrine(self, guard, monkeypatch, tmp_path):

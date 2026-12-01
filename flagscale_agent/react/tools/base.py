@@ -22,7 +22,7 @@ from typing import Any, Dict
 class ImageResult(str):
     """A tool result that is plain text PLUS attached images for the model to see.
 
-    Subclassing ``str`` (not tuple) is deliberate: every existing consumer of a
+    Subclassing ``str`` (not tuple) is deliberate: every existing caller of a
     tool result — the registry's ``len()`` truncation, guard post-checks, the
     kernel's result plumbing — keeps working unchanged, because an ImageResult
     IS a string. The images ride along as an attribute and are only inspected by

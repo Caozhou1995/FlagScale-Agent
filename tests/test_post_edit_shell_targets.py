@@ -159,7 +159,7 @@ def test_named_target_delivers_the_shared_semantic_nudges(guard, monkeypatch, tm
     v = guard.check_post(_shell(f"cat > {target} <<'EOF'"))
     assert v is not None
     assert "THINKING↔BYTES DIFF" in v.message
-    assert "COLD-CONSUMER probe" in v.message
+    assert "COLD-READER probe" in v.message
 
 
 def test_never_blocks(guard, monkeypatch, tmp_path):

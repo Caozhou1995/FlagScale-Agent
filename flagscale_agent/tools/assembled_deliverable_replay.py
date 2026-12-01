@@ -2,16 +2,16 @@
 """Replay an assembled-sequence deliverable through a construction you did not choose.
 
 Problem class this closes: you design pieces, lay them out in YOUR order, and
-self-check the pieces as YOU laid them out. The consumer instead ASSEMBLES the
+self-check the pieces as YOU laid them out. The reader instead ASSEMBLES the
 pieces in a canonical order and locates a boundary by SEARCHING inside that
 assembly. When your fragment shares an edge with its surroundings (a repeated
 substring, a common prefix/suffix), the located boundary can sit at a different
 offset than you intended, and every derived length shifts with it — so the
-pieces pass your check and fail the consumer's.
+pieces pass your check and fail that construction's.
 
 This tool takes the delivered pieces and does the OTHER construction:
 
-  * assemble them in the order a splice-style consumer would (reverse-complement
+  * assemble them in the order a splice-style reader would (reverse-complement
     the reverse piece, prepend it, append the forward piece),
   * locate the inserted region by SEARCHING inside the assembly (first match),
   * derive each flank's length from the located boundary,
@@ -174,7 +174,7 @@ def main(argv=None) -> int:
             break
     if chosen is None:
         print("FAIL: under every assignment of the two delivered pieces, the assembly does not "
-              "contain the inserted region — a consumer searching this assembly finds nothing")
+              "contain the inserted region — a search of this assembly finds nothing")
         print("VERDICT: FAIL")
         return 1
     fwd, rev, assembly, hits = chosen
@@ -197,7 +197,7 @@ def main(argv=None) -> int:
             worst_exit = 1
 
     if len(hits) > 1:
-        print("note: the inserted region matches at more than one offset — a consumer taking "
+        print("note: the inserted region matches at more than one offset — a call taking "
               "the FIRST match may derive different lengths than you intended; the worst case "
               "above is the one that decides.")
 

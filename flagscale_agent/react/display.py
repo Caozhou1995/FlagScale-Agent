@@ -82,7 +82,7 @@ def trailing_sentinel(text):
     Tolerant trailing match: accepts the bare marker and the markdown-decorated
     forms ("**[NEED_USER_INPUT]**", "__[TASK_COMPLETE]__"), optionally followed
     by trailing whitespace. Returns the BARE sentinel name so all downstream
-    consumers compare against a single canonical value.
+    readers compare against a single canonical value.
     """
     if not text:
         return None

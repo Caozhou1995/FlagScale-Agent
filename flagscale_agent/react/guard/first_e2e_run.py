@@ -108,7 +108,7 @@ _MSG_50 = (
 
 _MSG_75 = (
     "[ProgressOrder] 75% of the enforced wall-clock budget is spent — this is "
-    "the COLD-CONSUMER checkpoint, an EVIDENCE question not a yes/no one: for "
+    "the COLD-READER checkpoint, an EVIDENCE question not a yes/no one: for "
     "the end-to-end path of your deliverable, have you ACTUALLY RUN it and READ "
     "the result — or are you about to finish having only PREDICTED the outcome? "
     "A prediction is not a run: \"this should work\" / \"this edge case will "
