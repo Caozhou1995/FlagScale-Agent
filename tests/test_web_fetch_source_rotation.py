@@ -72,6 +72,8 @@ def test_sibling_mirror_rewrites_host_and_returns_body(monkeypatch):
         encoding = "utf-8"
         content = b"Sitemap: https://www.vendor.com/sitemap.xml"
 
+        headers = {"Content-Type": "text/plain"}
+
         def raise_for_status(self):
             return None
 
@@ -89,6 +91,9 @@ def test_sibling_mirror_rewrites_host_and_returns_body(monkeypatch):
     monkeypatch.setattr(wf.requests, "Session", lambda *a, **k: _Session())
     got = tool._sibling_mirror("https://www.vendor.com/robots.txt")
     assert got is not None
-    _resp, alt = got
+    # Contract: (rendered_text, mirror_url) — the probe already rendered the
+    # body, so handing back the response object would let the caller read a
+    # consumed stream a second time.
+    text, alt = got
     assert alt.endswith("/robots.txt")
     assert "vendor" in alt and alt.split("//")[1].split("/")[0] != "www.vendor.com", alt

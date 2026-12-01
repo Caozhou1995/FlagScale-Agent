@@ -209,7 +209,7 @@ class WebFetchTool(Tool):
                 "the proxy was the only obstacle."
             )
 
-    def _same_host_document(self, url: str):
+    def _same_host_document(self, url: str, trust_host_listing: bool = True):
         """Find a usable DOCUMENT form of a page on the SAME host.
 
         A site's rendered page and its documents are served by different
@@ -367,9 +367,46 @@ class WebFetchTool(Tool):
             # built from this slug, so it must actually share a token.
             rel = list(toks) or ([slug.lower()] if slug else [])
             related = [u for u in ordered if any(t in u.lower() for t in rel)] if rel else []
-            ordered = related + [u for u in ordered if u not in set(related)]
             if not related and not found:
                 return None
+            if not trust_host_listing:
+                # The address was never confirmed to exist (404/410), so the
+                # host's own listing says nothing about THIS question. Only a
+                # candidate that shares a token with what was asked for may
+                # answer it — and the unmatched ones must leave `ordered`
+                # entirely, or the round-robin below walks them anyway
+                # (measured: filtering `found` alone still recovered an
+                # unrelated document, because that URL had already been
+                # appended to `ordered`).
+                keep = set(related)
+                dropped = set(found) - keep
+                found = [u for u in found if u in keep]
+                ordered = [u for u in ordered if u not in dropped]
+                if not related:
+                    return None
+
+            # PROBE BUDGET IS SHARED, so the order alone is not enough: a walk
+            # over six slots can spend them all on one class and never reach a
+            # document the host itself published (measured on a local host
+            # whose sitemap listed the manual under a name sharing no token
+            # with the page slug: it was ranked below every guess and never
+            # probed). Round-robin across the three classes instead, so each
+            # keeps a share of the budget no matter how many the others have.
+            rel_set = set(related)
+            disc_set = set(found) - rel_set
+            other = [u for u in ordered if u not in rel_set and u not in disc_set]
+            queues = [
+                list(related),
+                [u for u in ordered if u in disc_set],
+                other,
+            ]
+            plan, turn = [], 0
+            while any(queues):
+                q = queues[turn % len(queues)]
+                if q:
+                    plan.append(q.pop(0))
+                turn += 1
+            ordered = plan
 
             for cand in ordered[:6]:
                 if time.monotonic() > deadline:
@@ -652,7 +689,18 @@ class WebFetchTool(Tool):
                 # _recover_document so that the unreadable-200 path (below in
                 # the success branch) searches exactly the same places. Two
                 # copies of this chain is how one of them silently rots.
-                recovered = self._recover_document(url)
+                #
+                # 404/410 are a different statement from the rest: the ADDRESS
+                # does not exist, so nothing about "the document form of this
+                # page" follows from it. A host's published document still has
+                # to relate to what was asked for, or the answer is a
+                # different document wearing this one's question (measured:
+                # an unrelated 404 slug was "recovered" by the only document
+                # the host owned). A refusal (401/403/406/429) says the page
+                # DOES exist, so its host's own documents may stand in without
+                # a shared token.
+                recovered = self._recover_document(
+                    url, trust_host_listing=(code not in (404, 410)))
                 if recovered is not None:
                     doc_url, posted = recovered
                     return (
@@ -761,19 +809,28 @@ class WebFetchTool(Tool):
                 )
         return rendered
 
-    def _recover_document(self, url: str):
+    def _recover_document(self, url: str, trust_host_listing: bool = True):
         """The readable form of `url`'s content, from the same host or a mirror.
 
         Shared by every path that ends without a reading — an HTTP refusal and
         an unreadable 200 alike. Returns (found_url, text) or None. Each
         attempt is bounded and failures are silent: this runs only after the
         caller has already got nothing usable, so it must never raise or hang.
+
+        `trust_host_listing` says whether the requested page is known to EXIST
+        behind its refusal. A refusal (403/406/429) means the page is there, so
+        any document the host itself publishes may be its readable form. An
+        unreadable 200 means the bytes arrived. A 404/410 means the address
+        does not exist at all — then only a candidate RELATED to what was
+        asked for may stand in, and a host's unrelated listing must not.
         """
         for finder, label in (
             (self._same_host_document, "the SAME HOST serves"),
             (self._sibling_mirror, "a sibling domain serves"),
         ):
             try:
+                got = finder(url, trust_host_listing=trust_host_listing)
+            except TypeError:
                 got = finder(url)
             except Exception:
                 got = None

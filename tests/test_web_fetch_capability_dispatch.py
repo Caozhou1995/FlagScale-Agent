@@ -30,6 +30,7 @@ again.
 """
 
 import pytest
+import requests
 
 from flagscale_agent.react.tools import web_fetch as wf
 
@@ -118,7 +119,7 @@ def test_403_recovery_accepts_any_format_that_decodes(monkeypatch, doc_url, ctyp
         err.response = type("R", (), {"status_code": 403})()
         raise err
 
-    def fake_recover(url):
+    def fake_recover(url, **_kw):
         return doc_url, "the recovered document text " * 10
 
     monkeypatch.setattr(tool, "_fetch_with_bypass", fake_bypass)
@@ -371,3 +372,101 @@ def test_short_page_is_a_reading_not_a_refusal(monkeypatch):
     out = tool.execute(url="https://example.com")
     assert "Hello world" in out
     assert called == [], "a short but readable page triggered a document lookup"
+
+
+def test_404_is_absent_not_refused_so_unrelated_listing_must_not_answer(monkeypatch):
+    """A 404 says the ADDRESS does not exist; it does not say this page has a
+    document form. With one unrelated document on the host, recovering it
+    answers a different question — measured on a local host owning exactly one
+    document, an unrelated 404 slug was "recovered" by it.
+    """
+    tool = wf.WebFetchTool()
+    seen = {}
+
+    def fake_recover(url, trust_host_listing=True):
+        seen["trust"] = trust_host_listing
+        return None
+
+    monkeypatch.setattr(tool, "_recover_document", fake_recover)
+
+    def fake_bypass(url):
+        err = requests.HTTPError("404 Client Error")
+        err.response = type("R", (), {"status_code": 404})()
+        raise err
+
+    monkeypatch.setattr(tool, "_fetch_with_bypass", fake_bypass)
+    out = tool.execute(url="https://example.com/nothing-here.html")
+    assert "WEB_FETCH_HTTP_404" in out
+    assert seen["trust"] is False, "a 404 was treated as a refusal of an existing page"
+
+
+def test_403_trusts_the_hosts_own_listing(monkeypatch):
+    """A 403 means the page EXISTS behind the refusal, so a document the host
+    itself publishes may be its readable form even without a shared token."""
+    tool = wf.WebFetchTool()
+    seen = {}
+
+    def fake_recover(url, trust_host_listing=True):
+        seen["trust"] = trust_host_listing
+        return None
+
+    monkeypatch.setattr(tool, "_recover_document", fake_recover)
+
+    def fake_bypass(url):
+        err = requests.HTTPError("403 Client Error")
+        err.response = type("R", (), {"status_code": 403})()
+        raise err
+
+    monkeypatch.setattr(tool, "_fetch_with_bypass", fake_bypass)
+    out = tool.execute(url="https://example.com/p/acme-9000.html")
+    assert "WEB_FETCH_HTTP_403" in out
+    assert seen["trust"] is True, "a 403 must be allowed to trust the host listing"
+
+
+def test_discovered_document_still_probed_when_all_slots_would_fill(monkeypatch):
+    """The probe budget is SHARED, so ranking alone is not enough: an earlier
+    version put every token-matching guess ahead of a document the host itself
+    listed, and with a 6-candidate cap that document was never probed
+    (measured on a local host: page `acme-9000`, document `userguide-install`,
+    no shared token). Each class must keep a share of the budget.
+    """
+    tool = wf.WebFetchTool()
+    probed = []
+
+    class _R:
+        ok = True
+        status_code = 200
+        text = ""
+        headers = {"Content-Type": "text/plain"}
+        encoding = "utf-8"
+
+        def iter_content(self, chunk_size=8192):
+            yield b"E1601 manual: Amplicon inserts must possess flanking bases\n" * 40
+
+        def raise_for_status(self):
+            pass
+
+    sitemap = ("<?xml version='1.0'?><urlset><url>"
+               "<loc>https://example.com/docs/userguide-install</loc>"
+               "</url></urlset>")
+
+    class _S:
+        trust_env = False
+
+        def get(self, u, **kw):
+            probed.append(u)
+            if u.endswith("robots.txt"):
+                return _R()
+            if u.endswith("sitemap.xml"):
+                r = _R()
+                r.text = sitemap
+                return r
+            if u.endswith("/docs/userguide-install"):
+                return _R()
+            raise requests.RequestException("404")
+
+    monkeypatch.setattr(wf.requests, "Session", lambda: _S())
+    got = tool._same_host_document("https://example.com/p/acme-9000.html")
+    assert got is not None, "the host's own document was never reached"
+    assert "userguide-install" in got[1]
+    assert any("userguide-install" in u for u in probed)
