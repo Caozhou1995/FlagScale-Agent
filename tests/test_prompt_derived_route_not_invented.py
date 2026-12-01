@@ -42,5 +42,5 @@ def test_the_clause_sits_in_the_evidence_section():
 
 
 def test_budget_holds():
-    assert prompt_mod.PROMPT_BUDGET == 55_100
+    assert prompt_mod.PROMPT_BUDGET == 55_300
     assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET

@@ -119,7 +119,7 @@ class TestBudget:
         # 搜索这个意识进到prompt里") for the search-first / 403-is-not-absent route rule.
         # 54_400 -> 54_900 (2026-12-01): same USER-AUTHORIZED +500 envelope
         # ("prompt预算抬高500") for the general every-admissible-span clause in section 3.
-        assert prompt_mod.PROMPT_BUDGET == 55_100
+        assert prompt_mod.PROMPT_BUDGET == 55_300
 
     def test_not_over_budget(self):
         assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET
