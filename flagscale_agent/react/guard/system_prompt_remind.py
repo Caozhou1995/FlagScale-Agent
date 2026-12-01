@@ -25,8 +25,8 @@ the agent must then do its scientific self-review — W1 a failure receipt (the
 failure this moment invites: a correct check left unrun), W2 an item-by-item
 TRAP INVENTORY walk over this step's deliverable, W3 one fresh probe never
 run in this step with its real output, chosen by which case the task exposes
-(grader file, worked example, or prose only), and a RISK SWEEP of logged-but-
-unresolved risks — and re-issue the SAME plan_update.
+(a shipped check script, a worked example, or prose only), and a RISK SWEEP
+of logged-but-unresolved risks — and re-issue the SAME plan_update.
 The re-issued declaration is not blocked again: the review is the agent's own
 judgment, the harness does not grade it. The harness side does exactly one
 thing — one block per step, nothing else — and never blocks any other agent
@@ -58,14 +58,14 @@ WITH the lines below; it passes when re-issued. Answers: a slot, not prose.
   the conversion is where the error hides, not the arithmetic.
   LIST-FLOOR: a stated enumeration read as a ceiling. Having none of the
   forbidden items is not the same as having each required one.
-  READBACK-STATE: your own probe wrote the thing the checker later reads, so
+  READBACK-STATE: your own probe wrote the thing that is later read back, so
   it passes on residue or on a stale copy. Prose 'I cleaned it' is no receipt.
   ABSENCE-AS-EVIDENCE: the artifact is silent about a behaviour and you
   inferred the behaviour anyway. Silence is not an observation.
   DEFINING-FIELD: the field that DEFINES a category is not the one you
   proxied for it; check that field on a positive and a negative example.
   OBSERVED-VS-CONSUMED: the quantity that made your check go green is often
-  not the quantity the consumer reads off the same object.
+  not the quantity read back off the same object.
   STATED-VS-SHIPPED: the failure this list exists for. EVERY constraint you
   stated counts; one left off leaves this slot unfilled, so never reconcile a
   self-chosen subset. Everything you said can be TRUE while the bytes are
@@ -127,10 +127,10 @@ def _missing_labels(covers) -> list:
                    "-> <the reading you are shipping, floor or ceiling>, or an "
                    "explicit 'no allowlist in the statement' when none was given)")
     if not covers.has_readback_state_subslot:
-        out.append("W2(need READBACK-STATE: <each path/port/process the checker "
-                   "will read> -> <whether MY OWN probe wrote it> -> <the state "
+        out.append("W2(need READBACK-STATE: <each path/port/process that will be "
+                   "read back> -> <whether MY OWN probe wrote it> -> <the state "
                    "you leave it in, and whether that residue can change what the "
-                   "checker observes, in content or in timing>, or an explicit "
+                   "reader observes, in content or in timing>, or an explicit "
                    "'no shared read-back object' when your probes touch none)")
     if not covers.has_absence_evidence_subslot:
         out.append("W2(need ABSENCE-AS-EVIDENCE: <the artifact that was SILENT "
@@ -157,10 +157,10 @@ def _missing_labels(covers) -> list:
                    "or an explicit 'no constraint I stated' when you stated none")
     if not covers.has_observed_consumed_subslot:
         out.append("W2(need OBSERVED-VS-CONSUMED: <the quantity I used to call my "
-                   "own check PASSED> -> <the quantity the consumer reads off the "
+                   "own check PASSED> -> <the quantity read back off the "
                    "same object> -> <whether they are the same quantity, and if "
                    "not, the probe that tied them together>, or an explicit 'my "
-                   "check and the consumer read the same quantity' when they do)")
+                   "check and the read-back read the same quantity' when they do)")
     return out
 
 

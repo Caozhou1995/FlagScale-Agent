@@ -1290,7 +1290,7 @@ class PostEditFarEndGuard(Guard):
     @staticmethod
     def _ws_norm(b: bytes) -> bytes:
         """Remove ALL whitespace before comparing — coarse first-order
-        normalization (NOT the grader's parser; only whitespace is dropped)."""
+        normalization (NOT the comparison's parser; only whitespace is dropped)."""
         return b"".join(b.split())
 
     @classmethod

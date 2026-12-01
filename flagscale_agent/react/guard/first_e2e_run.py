@@ -128,7 +128,7 @@ _MSG_75 = (
     "name passes every numeric comparison and every self-consistent run).\n"
     "Before this tool, state in _override_reason, "
     "for the applicable end-to-end path, the CONCRETE ANCHOR you observed: (a) "
-    "the exact command the CONSUMER will run to grade or use your artifact, "
+    "the exact command that will be run to grade or use your artifact, "
     "COLD-RELOADED from its delivery path, and the OUTPUT it produced (paste "
     "both — \"I ran it\" with no output names nothing) — PLUS the independent "
     "thing that output was compared against and the comparison's result; if "

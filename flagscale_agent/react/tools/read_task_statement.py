@@ -154,9 +154,9 @@ VIEWPOINTS: tuple[tuple[str, str], ...] = (
         "appear', so an empty deliverable satisfies it) and a FLOOR ('every "
         "item in this list must appear', so one missing item fails it). Your "
         "instinct will favour the ceiling because that is how a human reads a "
-        "permission list; a checker written as a set-membership or "
-        "exact-line test implements the FLOOR. State both readings, name the "
-        "deliverable field, and then settle it by the SELF-TEST each reading "
+        "permission list; an exact-match comparison implements the FLOOR. State "
+        "both readings, name the deliverable field, and then settle it by the "
+        "SELF-TEST each reading "
         "implies: the ceiling needs a scan for anything off-list, the FLOOR "
         "needs one exact-match probe per listed item against the DELIVERED "
         "bytes. Report which items the floor test would find absent -- a list "
@@ -210,25 +210,25 @@ VIEWPOINTS: tuple[tuple[str, str], ...] = (
     ),
     (
         "what_is_compared",
-        "Answer ONLY this: what will the grader compare against what? Which "
-        "sentence fixes that comparison object? Quote it verbatim.",
+        "Answer ONLY this: what will the delivered bytes be compared against? "
+        "Which sentence fixes that comparison object? Quote it verbatim.",
     ),
     (
-        "consumer_defined_address",
-        "Answer ONLY this: at which ADDRESS does the consumer reach the thing "
-        "you must leave running — a filesystem path, a port number, a socket "
-        "path, a process name or an interface — and does the statement pin that "
+        "address_to_leave_reachable",
+        "Answer ONLY this: at which ADDRESS must the thing you leave running "
+        "be reachable — a filesystem path, a port number, a socket path, a "
+        "process name or an interface — and does the statement pin that "
         "address verbatim? Quote the sentence that pins it, or state plainly "
         "that the statement is SILENT about it. If it is silent, say which "
         "addresses your own plan would choose instead, and whether anything "
         "you can observe (a default, a config, a symlink, a convention of the "
-        "named software) indicates the address the consumer will use rather "
+        "named software) indicates the address the statement implies rather "
         "than the one you would pick. An address you chose is not evidence of "
-        "the address the consumer reads: if you cannot point to a source, say "
+        "the address that will be used: if you cannot point to a source, say "
         "the choice is unpinned and must be covered at every plausible address "
         "rather than bet on one. Also state what RESIDUE your own testing "
         "leaves at those addresses (a process, a socket, a file) and whether "
-        "that residue is what the consumer will meet. "
+        "that residue is what a later reader would meet. "
         "If the statement requires nothing to be left reachable, answer "
         "NOTHING FOUND FOR THIS VIEWPOINT.",
     ),
@@ -296,14 +296,14 @@ inclusivity, a spelled-out format), nor a point that is only a blind spot
 because someone was careless: these bury the real ones.
 
 Look hardest for these kinds, they are the ones that hide:
-  1. A GRADING CONVENTION differing from the natural reading — a quantity measured
-     over a span the grader extends automatically versus the span you meant to
-     write; a comparison that normalizes one side first; a boundary the grader
-     treats as exclusive while the prose reads inclusive. The checker is invisible,
-     so this is the highest-value blind spot when the task smells like it has one.
+  1. A READING CONVENTION differing from the natural one — a quantity measured
+     over a span an automatic rule extends into adjacent matching context versus
+     the span you meant to write; a comparison that normalizes one side first; a
+     boundary treated as exclusive while the prose reads inclusive. The comparison
+     runs on the bytes unseen, so this is the highest-value blind spot here.
   2. An ALLOWLIST / ENUMERATION admitting both a CEILING reading (nothing outside it
-     may appear) and a FLOOR reading (every item must appear). A set-membership
-     checker implements the floor; a human reads the ceiling.
+     may appear) and a FLOOR reading (every item must appear). An exact-match
+     comparison implements the floor; a human reads the ceiling.
   3. A UNIT, SCALE or INDEX BASE named by a word that looks settled but is not (a
      rate vs a period, 0- vs 1-based), the readings differing by a factor/offset.
   4. A named EXTERNAL STANDARD / kit / protocol / format whose REQUIRED elements

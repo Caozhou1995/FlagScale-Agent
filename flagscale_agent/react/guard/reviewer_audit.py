@@ -195,7 +195,7 @@ Rules:
 - If the agent applied a rule correctly, do NOT report it. Silence is the
   correct answer for a clean transcript.
 - If you find nothing, write exactly: NO_VIOLATIONS
-- Do not restate the doctrine. Do not speculate about what the grader wants.
+- Do not restate the doctrine. Do not speculate about what a reader wants.
 - Write your findings to {output}. Nothing else is required of you.
 
 CONTEXT FOR CONTINUITY: {continuity}

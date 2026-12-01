@@ -186,7 +186,7 @@ _FRAME_STEP_ACCEPTANCE = [
     "cannot tell which is right, make the first plan a PORTFOLIO: one discriminating "
     "micro-experiment per candidate. (d) PREMORTEM the workspace: if reference or golden "
     "artifacts are present, diff your convention against them before inventing one; if a "
-    "test/verify harness or the repo's own suite is present, USE it as the grader, run it "
+    "test/verify harness or the repo's own suite is present, USE it as the check, run it "
     "early and after each change — a hand-rolled check that shadows it doubles the cost "
     "and can still miss the contract. Document the deliverable's usage (a README or "
     "docstring) when a consumer will run it without you. (e) Qualifier extraction: name "

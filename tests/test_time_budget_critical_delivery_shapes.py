@@ -83,7 +83,7 @@ class TestCriticalCheckpointDeliveryShapes:
     def test_says_out_of_path_copy_is_not_a_deliverable(self):
         msg = _critical_message()
         assert "A compliant copy sitting in /tmp" in msg
-        assert "The grader reads only the path the task names" in msg
+        assert "only bytes at that path count" in msg
         # and the concrete cheap escape (copy it over) is named
         assert "copying it onto that path is a single call" in msg
 
