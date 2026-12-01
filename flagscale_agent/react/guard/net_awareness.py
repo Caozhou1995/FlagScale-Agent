@@ -328,7 +328,16 @@ def is_network_acquire(cmd: str) -> bool:
 #: not exist". Kept as three groups because they are three different worlds and
 #: the agent must not collapse them: a bot-block, a missing slug, and dropped
 #: egress have nothing in common except that they are not a 200.
-_REFUSAL_CODES = frozenset({"401", "403", "404", "410", "429", "000"})
+#:
+#: The refusal group is the 4xx family that means "there is something here but
+#: you may not have it": 401/403 (identity), 406 (content negotiation: the
+#: request shape, not the address), 407 (proxy auth), 429 (rate). 406 and 407
+#: were missing, so a negotiation refusal — the shape a script most often hits
+#: on a page that demands a browser's Accept header — got no reminder at all.
+#: 404/410 are a separate world: no such path.
+_REFUSAL_CODES = frozenset(
+    {"401", "403", "406", "407", "429", "404", "410", "000"}
+)
 
 
 def _word_tokens(text: str) -> list[str]:

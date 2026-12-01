@@ -240,3 +240,78 @@ class TestWebFetchTier:
             SimpleNamespace(tool_name="read_file", tool_args={}, tool_result="403")
         )
         assert v is None
+
+
+class TestRefusalFamilyCompleteness:
+    """The refusal set is a FAMILY, not six codes someone remembered.
+
+    406/407 were missing: content negotiation is the shape a script most often
+    hits on a page that demands a browser's Accept header, and a proxy that
+    demands auth answers 407. Neither got the route reminder, so the agent was
+    left with a bare status and no instruction to switch axes.
+    """
+
+    def _ctx(self, result):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(tool_name="web_fetch", tool_args={}, tool_result=result)
+
+    def test_content_negotiation_refusal_fires(self):
+        from flagscale_agent.react.guard.net_awareness import NetAwarenessGuard
+
+        for code in (406, 407):
+            v = NetAwarenessGuard().check_post(
+                self._ctx(f"[WEB_FETCH_HTTP_{code}] http://h/p is REACHABLE but "
+                          f"answered HTTP {code} (HTTP {code})")
+            )
+            assert v is not None, code
+            assert v.reason == "network_refused", code
+
+    def test_durations_and_byte_counts_are_not_refusals(self):
+        """Whole-token matching is what keeps a transfer from reading as a refusal."""
+        from flagscale_agent.react.guard.net_awareness import NetAwarenessGuard
+
+        for text in ("saved 4040 bytes", "finished in 12.403s", "downloaded 4290000"):
+            assert NetAwarenessGuard().check_post(self._ctx(text)) is None, text
+
+
+class TestAbsentVsRefused:
+    """A 404 says the ADDRESS is wrong; a 403 says it exists and refuses you.
+
+    The tool's own diagnosis text must not tell the agent "this host is blocking
+    bots" for a path that simply does not exist — that sentence sends it to
+    change its client when the fix is to change the slug.
+    """
+
+    def test_404_is_reported_as_wrong_address(self):
+        from flagscale_agent.react.tools import web_fetch as wf
+
+        tool = wf.WebFetchTool()
+
+        def fake(url):
+            import requests
+            err = requests.HTTPError("404")
+            err.response = type("R", (), {"status_code": 404})()
+            raise err
+
+        tool._fetch_with_bypass = fake
+        out = tool.execute(url="https://h.invalid/no-such-path")
+        assert "[WEB_FETCH_HTTP_404]" in out
+        assert "no such path" in out
+        assert "blocking bots" not in out, "a missing path was described as a bot block"
+
+    def test_403_is_reported_as_refused_address(self):
+        from flagscale_agent.react.tools import web_fetch as wf
+
+        tool = wf.WebFetchTool()
+
+        def fake(url):
+            import requests
+            err = requests.HTTPError("403")
+            err.response = type("R", (), {"status_code": 403})()
+            raise err
+
+        tool._fetch_with_bypass = fake
+        out = tool.execute(url="https://h.invalid/page")
+        assert "[WEB_FETCH_HTTP_403]" in out
+        assert "refused this request shape" in out
