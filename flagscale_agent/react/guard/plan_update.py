@@ -377,7 +377,8 @@ class PlanUpdateGuard(Guard):
                         "do not ping again.\n"
                         "If the task requires an output that does not exist on disk yet, "
                         "BUDGET ORDER: write the crudest complete-but-valid version to the "
-                        "exact path now, then resume."
+                        "exact path now, then resume. Crude in polish only — every "
+                        "requirement already identified ships at its strictest reading."
                     ),
                     reason="shallow_update_does_not_clear_escalated_block",
                     category="plan_update",
@@ -497,7 +498,8 @@ class PlanUpdateGuard(Guard):
                     f"perfecting — BUDGET ORDER: write the crudest complete-but-valid "
                     f"version to the exact path now, confirm it exists, then resume. A "
                     f"rough answer that exists beats a perfect one that never got "
-                    f"written.\n"
+                    f"written. Crude in polish only — an already-identified requirement "
+                    f"is never dropped to make the version land.\n"
                     f"Record your shift in notes (\"tried X → failed because Y → now "
                     f"trying Z\"). If the step is finished or abandoned, mark it "
                     f"done/skipped."
