@@ -17,14 +17,21 @@ def _e9():
 
 
 def test_the_veto_list_opens_e9():
-    """The list must be in the first two sentences of E9."""
+    """The list must sit in E9's OPENING: after the heading/ranking sentences,
+    before the first abstraction.
+
+    Window updated 2026-12-02: the user ruled that the prior-vs-posterior
+    ranking rule is E9's FIRST sentence, so the list cannot also be inside the
+    first two sentences. What this test is actually guarding -- the list is read
+    at the decision point, not after the abstractions -- is preserved by taking
+    the window up to the first abstract sentence instead of to a fixed count.
+    """
     e9 = _e9()
-    # sentence boundary: the title sentence ends at the first '. ' after E9
-    first_two = e9.split(". ")[0] + ". " + e9.split(". ")[1]
-    assert "unjustified cut" in first_two, (
+    opening = e9.split("An element the unread standard could require")[0]
+    assert "unjustified cut" in opening, (
         "the list of forbidden cut-labels must sit in E9's opening, not its tail"
     )
-    assert "what a reference solution would do" in first_two, (
+    assert "what a reference solution would do" in opening, (
         "the reference-solution label is one of the operational reasons observed; "
         "it must be named where the decision is made"
     )

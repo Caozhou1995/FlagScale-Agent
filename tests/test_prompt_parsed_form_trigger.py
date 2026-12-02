@@ -119,7 +119,10 @@ class TestBudget:
         # 搜索这个意识进到prompt里") for the search-first / 403-is-not-absent route rule.
         # 54_400 -> 54_900 (2026-12-01): same USER-AUTHORIZED +500 envelope
         # ("prompt预算抬高500") for the general every-admissible-span clause in section 3.
-        assert prompt_mod.PROMPT_BUDGET == 55_500
+        # RULING RECORDED (2026-12-02): 55_500 -> 56_000, USER-AUTHORIZED +500
+        # ("放在A，提升500预算") for the prior-vs-posterior ranking rule, seated
+        # as the FIRST sentence of E9 (positional: the axis is decided there).
+        assert prompt_mod.PROMPT_BUDGET == 56_000
 
     def test_not_over_budget(self):
         assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET

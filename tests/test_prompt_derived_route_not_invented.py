@@ -42,5 +42,8 @@ def test_the_clause_sits_in_the_evidence_section():
 
 
 def test_budget_holds():
-    assert prompt_mod.PROMPT_BUDGET == 55_500
+    # RULING RECORDED (2026-12-02): 55_500 -> 56_000, USER-AUTHORIZED +500
+    # ("放在A，提升500预算") for the prior-vs-posterior ranking rule, seated as
+    # the FIRST sentence of E9 (positional: the axis is decided there).
+    assert prompt_mod.PROMPT_BUDGET == 56_000
     assert prompt_mod.prompt_len() <= prompt_mod.PROMPT_BUDGET

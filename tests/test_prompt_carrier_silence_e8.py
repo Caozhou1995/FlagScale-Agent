@@ -173,7 +173,11 @@ def test_e8_was_seated_without_raising_the_budget():
     # RULING RECORDED (2026-12-01): 55_100 -> 55_500, USER-AUTHORIZED +200
     # ("prompt可以加200预算") to seat the guessed-consumer clause at the E9
     # build-time decision point (measured: 2/2 dna runs lost exactly that element).
-    assert PROMPT_BUDGET == 55_500, (
+    # RULING RECORDED (2026-12-02): 55_500 -> 56_000, USER-AUTHORIZED +500
+    # ("放在A，提升500预算") to seat the prior-vs-posterior ranking rule as the
+    # FIRST sentence of E9 (measured: the same element was dropped while the
+    # prose sat at the end of the section).
+    assert PROMPT_BUDGET == 56_000, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )
