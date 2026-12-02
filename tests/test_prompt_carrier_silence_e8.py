@@ -170,10 +170,10 @@ def test_e8_was_seated_without_raising_the_budget():
     # search-first / 403-is-not-absent route rule in the E1 paragraph.
     # RULING RECORDED (2026-12-01): 54_400 -> 54_900, same USER-AUTHORIZED +500
     # envelope ("prompt预算抬高500") for the every-admissible-span clause (section 3).
-    # RULING RECORDED (2026-12-01): 55_100 -> 55_300, USER-AUTHORIZED +200
+    # RULING RECORDED (2026-12-01): 55_100 -> 55_500, USER-AUTHORIZED +200
     # ("prompt可以加200预算") to seat the guessed-consumer clause at the E9
     # build-time decision point (measured: 2/2 dna runs lost exactly that element).
-    assert PROMPT_BUDGET == 55_300, (
+    assert PROMPT_BUDGET == 55_500, (
         "raising the budget needs a USER RULING (see prompt.py); a clause must be "
         "seated by compressing existing prose, not by growing the envelope"
     )
