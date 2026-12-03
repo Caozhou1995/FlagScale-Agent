@@ -72,7 +72,7 @@ def test_covers_substitution_and_truncation_disclosure():
     """
     low = TEXT.lower()
     # silently narrowing without saying so
-    assert "a stated truncation is an honest result, a silent one is a false completion" in low
+    assert "a truncation you declare is still work owed, never a completion" in low
     # substituting a cheaper goal for the named one
     assert "retargeting to an easier goal is substitution" in low
 

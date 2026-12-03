@@ -332,10 +332,10 @@ class KnowledgeSkillGuard(Guard):
                     "code before drawing that conclusion.\n"
                     "  (3) OFFLINE SOURCE — installed package docs, load_knowledge, or a "
                     "local copy of the spec.\n"
-                    "Re-anchoring the axis on your own remembered convention and marking "
-                    "it NOT VERIFIED does NOT satisfy this: if the task text NAMED the "
-                    "standard, what that standard requires is part of the task, and "
-                    "'I could not fetch it' is a gap to close, not an excuse. "
+                    "Re-anchoring the axis on your own remembered convention does NOT "
+                    "satisfy this: if the task text NAMED the standard, what that "
+                    "standard requires is part of the task, and 'I could not fetch "
+                    "it' is a gap to close, never an answer. "
                     "Information gain is the exit, not a retry of the same path.",
                     reason="web_fetch_failure_switch_source",
                     category="knowledge_skill",

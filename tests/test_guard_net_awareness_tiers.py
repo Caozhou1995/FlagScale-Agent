@@ -83,7 +83,7 @@ def test_refused_output_gets_the_route_enumeration_tier(output: str) -> None:
     low = v.message.lower()
     for axis in ("address", "provenance", "local"):
         assert axis in low, f"tier 2 lost the {axis!r} axis"
-    assert "unconsulted" in low, "tier 2 lost the UNCONSULTED fallback"
+    assert "gap to fill conservatively" in low, "tier 2 lost the keep-going fallback"
 
 
 def test_successful_output_does_not_get_the_refusal_tier() -> None:

@@ -43,14 +43,14 @@ def test_clause_states_simulator_is_defendant_not_judge(clause):
 
 def test_clause_requires_the_writeback_line(clause):
     # the falsifier: a labelled gap marks an untestable premise
-    assert "written down as a labelled gap rather than passed over in silence" in clause
-    assert "load-bearing premise you could not test is written down as a labelled gap" in clause
+    assert "is an open clause you must still close, never one passed over in silence" in clause
+    assert "load-bearing premise you could not test is an open clause you must still close" in clause
 
 
 def test_clause_silence_is_surfaced_not_filled(clause):
     # silent gaps are stated honestly, never filled with a silent assumption
     assert "the only licence to proceed is a bound YOU chose, recorded in one line" in clause
-    assert "written down as a labelled gap rather than passed over in silence" in clause
+    assert "is an open clause you must still close, never one passed over in silence" in clause
 
 
 def test_clause_invisible_judge_posture(clause):

@@ -408,7 +408,7 @@ class TestKnowledgeSkillGuardInfoGainInject:
             assert "SWITCH SOURCE" in msg
             assert "BYPASS THE HOP" in msg
             assert "OFFLINE SOURCE" in msg
-            assert "NOT VERIFIED does NOT satisfy this" in msg
+            assert "gap to close, never an answer" in msg
 
     def test_proxy_failure_is_not_evidence_about_the_host(self):
         """A script that never disabled the env proxy only proves something about

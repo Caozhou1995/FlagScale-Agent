@@ -44,14 +44,19 @@ def _flat():
 
 def test_named_gap_is_not_a_disposal():
     # The load-bearing relation: naming the gap is explicitly NOT the end.
-    assert "a not verified you can name is not a disposal" in _flat().lower()
+    assert "a gap you can name is work still owed, never a disposal" in _flat().lower()
 
 
-def test_disposal_offers_three_branches():
+def test_disposal_offers_no_downgrade_exit():
+    # Two outlets, and the tie-breaker is the field's own mechanism -- not a
+    # "pick by dominance / label it" escape that lets an element ship unread.
     f = _flat().lower()
     assert "if testable, run it" in f
-    assert "enumerate both readings and pick by dominance" in f
-    assert "only equal bytes under both readings license a stated bet" in f
+    assert "pick the one the field's own mechanism makes true" in f
+    assert "only equal bytes under both license a bet" in f
+    for escape in ("unconsulted", "unconsumed", "not verified", "labelled gap",
+                   "honest result"):
+        assert escape not in f, f"a downgrade exit survived in the prompt: {escape}"
 
 
 def test_scale_and_index_base_are_asked_globally_or_per_item():
@@ -75,7 +80,7 @@ def test_polling_one_job_repeatedly_is_not_work():
 def test_stated_truncation_is_not_a_skipped_check():
     # The boundary that keeps §10.4 and the disposal rule from contradicting.
     f = _flat().lower()
-    assert "a truncation is a scope you declared, not a not verified you skipped" in f
+    assert "a truncation you declare is still work owed, never a completion" in f
 
 
 def test_underdetermined_is_the_resolution_step_for_enumerate():

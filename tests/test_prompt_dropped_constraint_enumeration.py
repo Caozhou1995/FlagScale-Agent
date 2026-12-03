@@ -89,7 +89,7 @@ def test_clause_stays_task_agnostic():
 
 def test_sweep_still_demands_truncation_be_stated():
     """The pre-existing pin must survive -- this clause is additive only."""
-    assert "a stated truncation is an honest result, a silent one is a false completion" in _rendered()
+    assert "a truncation you declare is still work owed, never a completion" in _rendered()
 
 
 def test_prompt_within_budget():

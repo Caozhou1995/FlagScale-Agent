@@ -114,7 +114,7 @@ def test_message_covers_the_four_generic_routes():
 
 def test_message_forbids_dropping_the_requirement_after_all_routes_fail():
     m = _MESSAGE
-    assert "record it as UNCONSULTED" in m
+    assert "gap to fill conservatively" in m
     assert "most conservative reading" in m
     # the two conversions that must not happen
     assert "never a reason to drop what it was going to tell you" in m
@@ -167,6 +167,6 @@ def test_content_check_can_go_red():
     stripped = m.lower().replace(probe, "")
     assert probe not in stripped
 
-    stripped2 = m.replace("record it as UNCONSULTED", "")
-    assert "record it as UNCONSULTED" in m
-    assert "record it as UNCONSULTED" not in stripped2
+    stripped2 = m.replace("gap to fill conservatively", "")
+    assert "gap to fill conservatively" in m
+    assert "gap to fill conservatively" not in stripped2

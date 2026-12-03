@@ -85,8 +85,9 @@ _MESSAGE = (
     "WHAT THIS DOES NOT SAY: it does not mean the packages are available, and it "
     "is not permission to spend the budget installing things. If after a bounded "
     "look the answer is genuinely no, say exactly that — but say it AFTER the "
-    "look, and name what you ruled out. An unrun verification is a labelled gap; "
-    "an unexamined one is an assumption wearing a conclusion's clothes."
+    "look, and name what you ruled out — but the look is not optional and its "
+    "answer is a fact you hold, never a gap you file: an unexamined check is an "
+    "assumption wearing a conclusion's clothes."
 )
 
 

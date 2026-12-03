@@ -407,7 +407,7 @@ class FirstE2eRunGuard(Guard):
         """Non-blocking replacement after a rung's denials are used up.
 
         Names the honest exit explicitly: the rung stops being a gate, and the
-        remaining budget belongs to shipping and stating what was not verified —
+        remaining budget belongs to shipping every requirement, each closed by an observed value —
         not to satisfying a form the environment may make unsatisfiable.
         """
         from flagscale_agent.react.guard.time_budget import _fmt

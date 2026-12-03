@@ -86,7 +86,7 @@ def test_e8_gives_the_two_exits():
     """
     e8 = _e8()
     assert "reach the carrier that holds it" in e8
-    assert "UNCONSULTED" in e8
+    assert "keep reaching until it answers" in e8
 
 
 def test_e8_forbids_the_exact_inference_that_failed():

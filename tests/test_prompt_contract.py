@@ -126,7 +126,9 @@ def test_c8_closeout_four_steps(text: str) -> None:
     low = text.lower()
     assert "clause by clause" in low
     assert "validation" in low
-    assert "not verified" in low
+    # the close-out must not offer a "label it NOT VERIFIED" exit: every clause
+    # is either closed against ground truth or still owed.
+    assert "clauses still owed" in low
 
 
 def test_c9_response_three_channels(text: str) -> None:

@@ -54,7 +54,7 @@ def test_the_four_claims_of_the_ruling_are_present():
     #    both rather than one memorised sentence, so a paraphrase does not
     #    read as a dropped requirement.
     assert "With no posterior the prior is unusable" in FLAT
-    assert "labelled UNCONSULTED" in FLAT
+    assert "until you have it you are not ready to decide" in FLAT
     # 5. the self-deception guard: your OWN earlier reasoning is a prior, so
     #    re-reading it is not verification. It now lives in the
     #    PriorPosterior injection (delivered every 5 calls), not the prompt;

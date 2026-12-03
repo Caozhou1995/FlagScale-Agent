@@ -34,7 +34,7 @@ ANCHORS = [
     "the authority is undetermined",
     "an imagined reference implementation",
     "Repair the call",
-    "mark it UNCONSULTED",
+    "a failed call is not an answer",
 ]
 
 # Task-identifying literals from the motivating failure (and near-neighbours
@@ -92,7 +92,8 @@ def test_gives_exactly_two_outlets():
     """Repair the call, or record the clause UNCONSULTED -- no third path."""
     c = _clause()
     assert "Repair the call" in c
-    assert "UNCONSULTED" in c
+    assert "Repair the call" in c
+    assert "UNCONSULTED" not in c
 
 
 @pytest.mark.parametrize("lit", FORBIDDEN_LITERALS)
