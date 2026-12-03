@@ -153,7 +153,9 @@ def test_offline_nudge_appears_only_after_three_distinct_hosts() -> None:
     assert "DISTINCT hosts" not in outs[0]
     assert "DISTINCT hosts" not in outs[1]
     assert "3 DISTINCT hosts" in outs[2]
-    assert "NOT VERIFIED" in outs[2]
+    # the nudge must not offer "write it as NOT VERIFIED" as an exit: the
+    # required value is obtained from a local carrier instead.
+    assert "never" in outs[2] and "left unwritten" in outs[2]
 
 
 def test_offline_nudge_counts_hosts_not_repeated_paths() -> None:

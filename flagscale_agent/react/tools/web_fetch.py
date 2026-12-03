@@ -135,9 +135,10 @@ class WebFetchTool(Tool):
                 f"this task and switch to proving the answer WITHOUT the "
                 f"network: use what the environment already holds (installed "
                 f"packages and their docs, local data files, load_knowledge / "
-                f"memory), derive the fact from first principles and state the "
-                f"assumption, and if a value genuinely cannot be established, "
-                f"write it as NOT VERIFIED with the reasoning shown. Continuing "
+                f"memory), derive the fact from first principles, and where the source is silent, "
+                f"obtain the value from the artifact's own bytes or a reference "
+                f"implementation available here — a required value is never "
+                f"left unwritten. Continuing "
                 f"to probe more domains is the most expensive way to learn "
                 f"nothing."
             )
@@ -154,7 +155,8 @@ class WebFetchTool(Tool):
             f"\n\n[web_fetch] This exact URL has now FAILED {n} times unchanged. "
             f"Retrying it again is very unlikely to work. Change one axis: domain "
             f"/ scheme / mirror. If all of those are exhausted, fall back to an "
-            f"offline source, or state the fact as NOT VERIFIED and move on."
+            f"offline source, a local reference implementation, or the "
+            f"artifact's own bytes — and satisfy the fact from there."
             + offline
         )
 

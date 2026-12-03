@@ -29,10 +29,10 @@ _REVIEW_STEP_TITLE = "Review (FlagScale-Agent Plan fixed template)"
 
 _REVIEW_STEP_ACCEPTANCE = [
     "OBSERVATION OVER ARGUMENT. Every conclusion points to an output you actually ran and "
-    "read (command + result). 'The method should be right' is not evidence. Anything with "
-    "no runnable check is stated as NOT VERIFIED.",
+    "read (command + result). 'The method should be right' is not evidence, and no "
+    "requirement is left without a runnable check that was actually run.",
     "REQUIREMENTS RECONCILIATION. List each requirement of the task verbatim and give a "
-    "command + real output for each, or NOT VERIFIED; confirm the deliverable satisfies "
+    "command + real output for each; confirm the deliverable satisfies "
     "every one at its final path including form constraints (format, naming, version, "
     "timing, counts).",
     "GENERALIZATION. Verify on at least one perturbed or held-out input, not only the "
@@ -46,9 +46,9 @@ _REVIEW_STEP_ACCEPTANCE = [
     "longer needed. Leave the workspace as if the task had been done cleanly the first "
     "time: a leftover you created can be mistaken for a fresh result, or read as a "
     "deliverable, by whoever inspects the machine next.",
-    "UNSETTLED PREMISES. For any load-bearing premise you described as unverifiable, "
-    "either give a probe whose design intent was to falsify it, or state the world-state "
-    "in which it is false and why that is a safe bet.",
+    "SETTLED PREMISES. Every load-bearing premise the deliverable depends on is settled "
+    "by an observed value — a probe you ran, a source you read, or the delivered bytes "
+    "themselves. No premise is carried as unverifiable.",
     "PRE-MORTEM. Assume you are wrong: name the single point most likely to fool you and "
     "say how you ruled it out.",
     # [DISABLED]
