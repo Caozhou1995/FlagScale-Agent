@@ -379,6 +379,38 @@ def _looks_refused(tool_result: str) -> bool:
     return any(tok in _REFUSAL_CODES for tok in _word_tokens(tool_result))
 
 
+#: web_fetch's OWN status line. The tool writes `[WEB_FETCH_HTTP_<code>]` for a
+#: refused transfer and `refused this request (HTTP <code>)` when it recovered
+#: the document another way. Those are the only places the code is a VERDICT;
+#: anywhere else in the return text a number like 403/404 is page CONTENT.
+#:
+#: Measured defect this replaces: `_looks_refused` scanned the WHOLE return
+#: text, so (a) a successful page whose prose mentioned "HTTP 403"/"404" was
+#: reported as refused — telling the agent it had gained nothing when it held
+#: the document; and (b) the real marker `[WEB_FETCH_HTTP_403]` was MISSED,
+#: because `WEB_FETCH_HTTP_403` is one whole token under `_word_tokens` and the
+#: bare code never appears separately. Both directions were wrong, in opposite
+#: senses, on the same input class.
+_WEB_FETCH_STATUS = re.compile(r"\[WEB_FETCH_HTTP_(\d{3})\]")
+_WEB_FETCH_RECOVERED = re.compile(r"refused this request \(HTTP (\d{3})\)")
+
+
+def _web_fetch_refused(tool_result: str) -> bool:
+    """True only when web_fetch itself reports a refusal status.
+
+    Reads the tool's structured markers, never the page body: a document that
+    discusses 403 is a document we HOLD, and a body-only test cannot tell that
+    from a refusal.
+    """
+    if not tool_result:
+        return False
+    for pat in (_WEB_FETCH_STATUS, _WEB_FETCH_RECOVERED):
+        m = pat.search(tool_result)
+        if m and m.group(1) in _REFUSAL_CODES:
+            return True
+    return False
+
+
 _RETRY_MESSAGE = (
     "[NetAwareness] That attempt came back REFUSED or UNRESOLVED — the output "
     "carries a status, not an answer. Read what it distinguishes before you "
@@ -538,7 +570,7 @@ class NetAwarenessGuard(Guard):
             # the route-enumeration half only — the tool already printed its own
             # diagnosis, so repeating the ladder here would add nothing.
             result = str(ctx.tool_result or "")
-            if not _looks_refused(result):
+            if not _web_fetch_refused(result):
                 return None
             # Only a text-free refusal earns this. If the tool ALREADY recovered
             # the document (it says so), the agent does not need to be told to
