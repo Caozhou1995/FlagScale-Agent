@@ -547,12 +547,7 @@ class TimeBudgetGuard(Guard):
                 "strictness of a stated or recommended form.\n"
                 "  - Name any doubt you already hold about your current best "
                 "result, so it can be settled or recorded before it becomes the "
-                "final answer.\n"
-                "  - PRIOR AUDIT RE-CHECK: re-read your earlier list of beliefs you "
-                "did not read this session. Any still marked UNVERIFIED that the "
-                "deliverable depends on gets verified NOW (fetch/run/measure) — do "
-                "not ship a decision resting on one. If it cannot be verified, ship "
-                "the strictest reading it could demand and label it."
+                "final answer."
             )
         elif thr >= 25:
             tail = (
@@ -564,19 +559,7 @@ class TimeBudgetGuard(Guard):
                 "OTHER real work while they run — never block idle on a long job. "
                 "Order independent expensive steps to overlap instead of queueing them "
                 "serially. Getting this pacing right now is far cheaper than "
-                "discovering at 75% that a slow step should have started at 25%.\n"
-                "  PRIOR AUDIT — do this before the design locks, because a prior "
-                "that survives into the build costs the whole task. Re-read your own "
-                "context and thinking: every belief you are about to build on that "
-                "you did NOT read this session (a convention, \"usually\", \"the "
-                "standard is\", \"probably fine\") is a PRIOR, not a fact. List them. "
-                "For each, mark VERIFIED (you fetched/ran/measured it and can quote "
-                "the output) or UNVERIFIED. An UNVERIFIED prior may not decide "
-                "anything: verify it now with the check that could refute it, or "
-                "ship the STRICTEST reading it could demand (a recommendation is a "
-                "requirement; an unreachable source is not an absent one). "
-                "Continuing on an unverified prior is the highest-risk move left at "
-                "this point — the work after it is wasted, not just slow."
+                "discovering at 75% that a slow step should have started at 25%."
             )
         else:  # 10 — the METHOD-CHOICE checkpoint (also returned by check_pre)
             # Placed at 10% on purpose: this is the only point where switching

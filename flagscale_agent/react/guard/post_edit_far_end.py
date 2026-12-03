@@ -983,6 +983,46 @@ class PostEditFarEndGuard(Guard):
             "is a build constraint, so it comes out of structure, not cleanup."
         )
 
+    # verbatim. When the artifact itself is on screen, a template that is
+    # missing a slot becomes visible as bytes — the one observation the
+    # generator cannot reproduce from its own premises.
+    #
+    # Bounded by design: text files only, first N bytes only (a huge generated
+    # file must not make every edit expensive), and the line is a MEASUREMENT
+    # ("what is on disk"), never a verdict about whether it is correct.
+    _READBACK_BYTES = 1200
+    _READBACK_EXTS = (".fasta", ".fa", ".txt", ".csv", ".tsv", ".json", ".yaml",
+                      ".yml", ".toml", ".md", ".py", ".sh", ".c", ".h",
+                      ".js", ".ts", ".rs", ".go", ".java", ".html", ".xml")
+
+    @classmethod
+    def _readback_lines(cls, path: str) -> list[str]:
+        """The first bytes of what is NOW on disk, verbatim."""
+        try:
+            if not path.lower().endswith(cls._READBACK_EXTS):
+                return []
+            raw = open(path, "rb").read(cls._READBACK_BYTES + 1)
+        except Exception:
+            return []
+        truncated = len(raw) > cls._READBACK_BYTES
+        text = raw[: cls._READBACK_BYTES].decode("utf-8", "replace")
+        if not text.strip():
+            return []
+        body = text if text.endswith("\n") else text + "\n"
+        tail = "  … (truncated at %d bytes)" % cls._READBACK_BYTES if truncated else ""
+        return [
+            "Bytes actually on disk now (read back by the harness — NOT a "
+            "recomputation from your generator, so this is what a consumer "
+            "sees):",
+            "----- BEGIN %s -----" % path,
+            body.rstrip("\n") + tail,
+            "----- END %s -----" % path,
+            "An artifact your own generator emits and your own checker re-reads "
+            "agree by construction. Check these bytes against the SOURCE "
+            "requirement's own wording: does every element the source defines "
+            "appear here, evaluated (not as a placeholder letter), in the "
+            "direction/orientation the source defines?",
+        ]
     @classmethod
     def _message(cls, path: str, measurement: str | None = None,
                  drift: str | None = None,
@@ -999,6 +1039,9 @@ class PostEditFarEndGuard(Guard):
         if size:
             lines.append(f"  · {size}")
         lines.append(f"  · valid-for-type: {cls._hint_for(path)}")
+        # Verbatim bytes NOW on disk — the second reader that a generator
+        # cannot reproduce from its own premises.
+        lines += cls._readback_lines(path)
         # Placed BEFORE the far-end block on purpose: the block's first demand
         # is "point at the turn where the decision was made", and the pointer
         # to the reasoning dump is what makes that demand performable instead

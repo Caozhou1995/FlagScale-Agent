@@ -676,6 +676,16 @@ class WorkerAgent:
         # Knowledge-first guard (always active, inject-only)
         self._knowledge_guard = KnowledgeSkillGuard()
         guard_registry.register(self._knowledge_guard)
+        # PRIOR / POSTERIOR separation guard (always active, inject-only).
+        # Cadenced (every 5 executed non-meta tool calls) rather than tied to a
+        # budget rung: the failure it addresses is a per-decision substitution
+        # of an assumption for evidence, and the 25%/50% budget rungs that used
+        # to carry this text were measured at 0/2 uptake — they arrive once,
+        # far from the decision, inside a 6-bullet block. Its text is SHORT on
+        # purpose; the long form lives in the prompt.
+        from flagscale_agent.react.guard.prior_posterior import PriorPosteriorGuard
+        self._prior_posterior_guard = PriorPosteriorGuard()
+        guard_registry.register(self._prior_posterior_guard)
         # Verification discipline guard — retired: its module was deleted as dead
         # code (the registration line had been commented out, and its field gates
         # are all retired). The step_done evidence gate is carried by the plan's

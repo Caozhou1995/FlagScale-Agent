@@ -44,16 +44,25 @@ def test_it_is_the_first_sentence_of_e9_not_its_tail():
 
 def test_the_four_claims_of_the_ruling_are_present():
     # 1. a prior is not evidence
-    assert "are priors - none decides an axis" in FLAT
+    assert "none decides an axis" in FLAT
     # 2. a posterior is something you READ and can point at
     assert "A posterior is a line you READ and can point at" in FLAT
     # 3. a posterior outranks a prior
-    assert "It outranks any prior" in FLAT
-    # 4. no posterior => the prior is unusable; ship strictest, labelled
+    assert "A POSTERIOR OUTRANKS IT" in FLAT
+    # 4. no posterior => the prior is unusable; ship strictest, labelled.
+    #    The prompt carries this as two clauses (usable / labelled); assert
+    #    both rather than one memorised sentence, so a paraphrase does not
+    #    read as a dropped requirement.
     assert "With no posterior the prior is unusable" in FLAT
-    assert "ship the strictest reading labelled UNCONSULTED" in FLAT
-    # 5. an unprinted "posterior" is still a prior (the self-deception guard)
-    assert "A 'posterior' you did not print is a prior wearing its name" in FLAT
+    assert "labelled UNCONSULTED" in FLAT
+    # 5. the self-deception guard: your OWN earlier reasoning is a prior, so
+    #    re-reading it is not verification. It now lives in the
+    #    PriorPosterior injection (delivered every 5 calls), not the prompt;
+    #    assert it where it is actually shipped.
+    from flagscale_agent.react.guard.prior_posterior import PriorPosteriorGuard
+    g = re.sub(r"\s+", " ", PriorPosteriorGuard()._text(5))
+    assert "YOUR OWN EARLIER REASONING AND YOUR THINKING LOG ARE PRIORS TOO" in g
+    assert "thinking_search / recall_search establish a PRIOR, never a posterior" in g
 
 
 def test_no_deployed_checker_is_named_in_the_rule():
@@ -64,3 +73,22 @@ def test_no_deployed_checker_is_named_in_the_rule():
 
 def test_budget_still_holds():
     assert prompt_len() <= PROMPT_BUDGET
+
+
+def test_truth_is_named_before_arithmetic():
+    """The rule must teach a PRINCIPLE (what the quantity IS) before any rule
+    about numbers. Measured this batch: trials that computed first and
+    justified afterwards produced mid-air numbers, while the one trial that
+    stated the physical thing first landed both axes.
+
+    This claim moved out of the (56000-char capped) prompt into the
+    PriorPosterior injection, which is re-delivered every 5 tool calls. Assert
+    it at its shipped location, so the test still fails if the principle is
+    dropped anywhere.
+    """
+    from flagscale_agent.react.guard.prior_posterior import PriorPosteriorGuard
+    g = re.sub(r"\s+", " ", PriorPosteriorGuard()._text(5))
+    assert "TRUTH FIRST" in g
+    assert "BEFORE you pick a formula" in g
+    assert "When the definition and your convenient formula disagree, the definition wins" in g
+    assert "you are not ready to compute, you are ready to go read" in g
