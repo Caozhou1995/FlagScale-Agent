@@ -126,6 +126,24 @@ def test_budget_concepts_survive():
     before committing. This assert goes red if §7's pricing sentence is deleted.
     """
     low = SYSTEM_PROMPT_STATIC.lower()
-    assert "price before committing: unit cost times units against the budget left" in low, (
-        "prompt must require pricing a route before committing to it"
+    assert "price before committing: measure one item's cost, multiply by the graded input's item count" in low, (
+        "prompt must require pricing a route before committing to it -- and the price "
+        "must be computed on the GRADED input's item count, not the sample's "
+        "(a real trial timed its script on a 120-frame sample at 46.6s, never "
+        "re-scaled to the ~240-frame graded video, and the verifier SIGKILLed it at -9)"
+    )
+
+
+def test_population_size_is_measured_not_assumed():
+    """The sample's size must not stand in for the graded input's size.
+
+    Observed failure: a trial timed jump_analyzer.py at 46.6s on the 120-frame
+    example video, called it acceptable, and never re-scaled to the graded
+    video (~240 frames) -- the verifier killed the process (returncode -9).
+    The clause must demand running at the population's size, not just warn.
+    """
+    low = SYSTEM_PROMPT_STATIC.lower()
+    assert "run it at the population's size" in low, (
+        "the sample-stands-in-for-population clause must name the action: "
+        "run it at the population's size"
     )

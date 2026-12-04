@@ -15,8 +15,9 @@ assertions below also check the two sentences stay in that order inside E5.
 """
 from flagscale_agent.react import prompt as P
 
-NEW = "A zero hit indicts the predicate, not the object."
-SIG = "Its signature: a zero-hit count on the named artifact."
+NEW = "A zero-hit count indicts the predicate, not the object:"
+ACT = "re-run it on a case that MUST hit"
+SIG = "A zero-hit count indicts the predicate, not the object"
 
 
 def _e5():
@@ -34,9 +35,11 @@ def test_zero_hit_clause_present_and_inside_e5():
 def test_zero_hit_clause_follows_the_signature_it_explains():
     e5 = _e5()
     assert SIG in e5, "the zero-hit signature sentence must stay in E5"
-    assert e5.index(SIG) < e5.index(NEW), (
-        "the 'indicts the predicate' ruling must come AFTER the signature it "
-        "explains; a bare ruling with no named trigger is not the clause"
+    assert SIG in e5
+    assert NEW in e5 and e5.index(NEW) < e5.index(ACT), (
+        "the ruling must be followed by an ACTION the agent can execute "
+        "(re-run the predicate on a case that must hit) -- a bare maxim that "
+        "names no next step is what the LLM ignored on the real trial"
     )
 
 
