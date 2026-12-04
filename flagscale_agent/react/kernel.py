@@ -28,6 +28,7 @@ Everything else (session, history, tools, prompts) is injected via dependencies.
 
 from __future__ import annotations
 
+import os
 import re
 import signal
 import time
@@ -35,6 +36,15 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from flagscale_agent.react.guard import GuardContext, GuardRegistry, GuardVerdict
+# The workspace-delta probe reuses the ONE definition of "candidate artifact"
+# the write-time readback already uses (post_edit_far_end._snapshot_roots /
+# _changed_deliverables), so the state line reported here and the far-end
+# readback can never disagree about what a deliverable is. Imported at module
+# level; guard/*.py never imports kernel, so there is no cycle.
+from flagscale_agent.react.guard.post_edit_far_end import (
+    _changed_deliverables,
+    _snapshot_roots,
+)
 from flagscale_agent.react import display
 # Bind the sentinel helpers into the kernel namespace: tests monkeypatch the
 # display MODULE for guard_inject/completion_signal routing, and calling them
@@ -351,6 +361,13 @@ class AgentKernel:
         # the nudge/retry loop iterates INSIDE this call and is not affected.
         self._last_toolcall_ts = None
         self._idle_think_rounds = 0
+        # Workspace-delta baseline: signatures of every candidate artifact file
+        # at the moment a tool LAST actually ran (and at turn start). The idle
+        # nudge reports the DELTA against this, so the number it prints answers
+        # "did the filesystem change since the last time you acted?" with a
+        # measurement, not an opinion. Uses the same snapshot definition as
+        # PostEditFarEndGuard so the two can never disagree.
+        self._ws_snap_at_tool = None
         # Cap-escalation streak: consecutive runtime-cap trips in THIS turn that
         # were answered with more pure thinking. Reset per turn.
         self._cap_text_streak = 0
@@ -365,6 +382,14 @@ class AgentKernel:
         # Per-turn: reset here and again on a successful write/edit below.
         self._squeeze_steps = 0
         self._turn_start_ts = time.time()
+        # Baseline for the workspace-delta state line: captured ONCE here (the
+        # walk is bounded by _MAX_SNAPSHOT_DIRS/_MAX_SNAPSHOT_FILES) and
+        # re-captured every time a tool actually runs. A failure is silent —
+        # a missing baseline only costs the measurement, never the turn.
+        try:
+            self._ws_snap_at_tool = _snapshot_roots()
+        except Exception:
+            self._ws_snap_at_tool = None
         self.iterations_live = 0
         d.judge.reset_turn()
         d.guard_registry.reset_turn()
@@ -1592,6 +1617,16 @@ class AgentKernel:
                     # A tool really ran: the idle clock and round floor restart.
                     self._last_toolcall_ts = time.time()
                     self._idle_think_rounds = 0
+                    # Re-baseline the workspace snapshot HERE, at the one
+                    # moment a tool has just finished mutating the filesystem.
+                    # The idle nudge then reports the delta since the last
+                    # REAL action, which is exactly the question it asks. A
+                    # snapshot taken anywhere else (e.g. per turn) would
+                    # attribute a previous turn's writes to this silence.
+                    try:
+                        self._ws_snap_at_tool = _snapshot_roots()
+                    except Exception:
+                        self._ws_snap_at_tool = None
 
                 self._last_turn_had_tools = True
                 result.iterations = iteration + 1
@@ -1644,6 +1679,78 @@ class AgentKernel:
                              if isinstance(b, dict) and b.get("type") == "text"]
                     return "".join(texts)
         return ""
+
+    def _ws_delta_line(self) -> str:
+        """One MEASURED line: what the filesystem did since the last tool ran.
+
+        Structural only — no semantic judgement of the reasoning text, no
+        pattern match on "is this a deliverable". Two facts are read:
+          (i)  the workspace snapshot taken when a tool LAST actually ran,
+          (ii) a snapshot now, diffed with the SAME helper the write-time
+               readback uses (_changed_deliverables).
+        The reported number is therefore re-derivable by anyone holding the
+        workspace, which is what makes it evidence rather than advice.
+
+        Returns "" when no measurement is available (baseline missing, or a
+        zero delta) — a line that says "nothing changed" on every idle nudge
+        would be noise after the model has already been told once.
+        """
+        before = self._ws_snap_at_tool
+        if before is None:
+            return ""
+        try:
+            after = _snapshot_roots()
+        except Exception:
+            return ""
+        changed = _changed_deliverables(before, after)
+        if not changed:
+            return (
+                "WORKSPACE MEASURED — 0 candidate artifact files have changed "
+                "or appeared since the last tool that actually ran. Nothing you "
+                "have derived is on disk yet: whatever the delivery path is, it "
+                "is absent or byte-identical to before. A derivation that never "
+                "lands scores like no work."
+            )
+        shown = ", ".join(changed[:5])
+        more = f" (+{len(changed) - 5} more)" if len(changed) > 5 else ""
+        # Split by LOCATION relative to the WORKSPACE, not by a hardcoded path
+        # prefix: a file under a scratch root (/tmp, /var/tmp) is where you
+        # probe, never where the task reads its answer. Measured in the 17:36
+        # gpt2 trial: the ONLY deltas all run were /tmp/p.py, /tmp/p2.py,
+        # /tmp/p3.py, /tmp/p4.py — real bytes, but zero of them at a path a
+        # reader would collect. Reporting "4 files changed" there would have
+        # told the model it was making progress.
+        # The cwd test comes FIRST and is not optional: when the workspace
+        # itself lives under /tmp (verified: my own probe at /tmp/ws_probe), a
+        # bare prefix test mislabels the real deliverable as scratch and tells
+        # the model "no delivered answer exists" about a file that IS the
+        # answer.
+        _cwd = os.getcwd().rstrip("/") + "/"
+        scratch, kept = [], []
+        for p in changed:
+            if p.startswith(_cwd) or not p.startswith(("/tmp/", "/var/tmp/")):
+                kept.append(p)
+            else:
+                scratch.append(p)
+        parts = []
+        if kept:
+            k = ", ".join(kept[:5]) + (f" (+{len(kept) - 5} more)" if len(kept) > 5 else "")
+            parts.append(f"{len(kept)} at a workspace path: {k}")
+        if scratch:
+            s = ", ".join(scratch[:3]) + (f" (+{len(scratch) - 3} more)" if len(scratch) > 3 else "")
+            parts.append(
+                f"{len(scratch)} under a scratch root (not where the task reads "
+                f"its answer): {s}"
+            )
+        return (
+            f"WORKSPACE MEASURED — {len(changed)} candidate artifact file(s) "
+            f"changed since the last tool that ran: " + "; ".join(parts) + ". "
+            + ("" if kept else
+               "None of them is at a path the task will collect, so no "
+               "delivered answer exists yet — a probe file is not the answer. ")
+            + "Read those bytes back and check them against what the requirement "
+              "fixes before deriving further."
+        )
 
     def _idle_nudge(self, response, d, result) -> str:
         """The cumulative idle think-interval gate.
@@ -1710,6 +1817,10 @@ class AgentKernel:
         # text re-feeds the very reasoning we are asking it to stop.
         _think = response.get("thinking") or ""
         _tail = _think[-4000:] if len(_think) > 4000 else _think
+        # MEASURED, not advised: what the filesystem did since the last tool
+        # that actually ran. Empty string when there is no baseline or a zero
+        # delta — see _ws_delta_line().
+        _ws_line = self._ws_delta_line()
         # Second and later idle nudge: wording alone is not enough — it
         # produces "I must act" followed by another full stream of reasoning, so
         # pair the wording with a STRUCTURAL constraint on the next request --
@@ -1758,6 +1869,7 @@ class AgentKernel:
                 "objection instead of re-deriving a new plan. An observed "
                 "hypothesis beats a perfect derivation that never touched "
                 "the world.\n"
+                + (f"\n{_ws_line}\n" if _ws_line else "")
                 + (f"\n<previous_reasoning>\n{_tail}\n</previous_reasoning>"
                    if _tail.strip() else "")
             ),
