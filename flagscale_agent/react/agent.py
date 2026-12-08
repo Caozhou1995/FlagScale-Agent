@@ -1458,10 +1458,25 @@ class WorkerAgent:
         from flagscale_agent.react import display
         
         try:
-            # Use current messages as context for the summary
+            # Use get_messages() — the VALIDATED view, not the raw list.
+            #
+            # This summary is generated from inside the hard_reset tool's own
+            # execute(), so the LAST message in history is the assistant turn
+            # carrying tool_use(hard_reset): its tool_result is appended only
+            # after the tool returns, i.e. after this function has run. Sending
+            # the raw list therefore puts an unanswered tool_use immediately
+            # before the summary prompt, and the gateway rejects the whole
+            # request with "`tool_use` ids were found without `tool_result`
+            # blocks immediately after: call_...". The summary then degraded to
+            # the programmatic fallback, losing the work state compaction
+            # exists to preserve (observed on session 48a54d7b, reset #7).
+            #
+            # get_messages() runs _validate_tool_pairs, whose
+            # _synthesize_missing_tool_results inserts a synthesized result for
+            # exactly this forward-orphan direction (and prunes the reverse one).
             # Strip internal fields (like _ext_idx) that APIs do not accept
             messages = []
-            for msg in self.history.messages:
+            for msg in self.history.get_messages():
                 clean = {k: v for k, v in msg.items() if not k.startswith("_")}
                 messages.append(clean)
 
