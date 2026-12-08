@@ -603,3 +603,163 @@ class TestForeignTtyReadersModule:
         monkeypatch.setattr(pw.platform, "machine", lambda: "riscv64")
         assert pw._blocked_in_tty_read(10) is None
 
+
+
+class TestAcceptInFlightWedge:
+    """The wedge class the input signals are structurally blind to.
+
+    The keystroke was read *and dispatched*: the kernel buffer is empty and
+    prompt_toolkit's queues are empty, so ``select`` and ``pending_probe`` both
+    report nothing, yet ``prompt()`` never returns because the accept handler
+    is blocked. This is the 2026-12-08 shape (a synchronous history write on a
+    wedged network filesystem), and before ``submit_probe`` existed the
+    watchdog stayed silent for it forever.
+    """
+
+    @staticmethod
+    def _wd(clock, stuck_for, trace=None, logger=None, pending=False):
+        return PromptWatchdog(
+            is_at_prompt=lambda: True,
+            fd=0,
+            threshold=60.0,
+            winch_grace=15.0,
+            select_fn=lambda r, w, x, t: ([], [], []) if not pending else ([r[0]], [], []),
+            monotonic=clock,
+            kill_fn=lambda pid, sig: None,
+            getpid=lambda: 999,
+            submit_probe=lambda: stuck_for[0],
+            trace=trace,
+            logger=logger,
+        )
+
+    def test_fires_when_accept_never_returns(self):
+        clock = FakeClock()
+        stuck_for = [0.0]
+        wd = self._wd(clock, stuck_for)
+        clock.advance(1)
+        assert wd.tick() is None  # nothing in flight yet
+        stuck_for[0] = 50.0  # accept has been blocked 50s > 45s threshold
+        clock.advance(1)
+        assert wd.tick() == "stuck_submit"
+
+    def test_fires_once_not_every_tick(self):
+        clock = FakeClock()
+        stuck_for = [50.0]
+        wd = self._wd(clock, stuck_for)
+        clock.advance(1)
+        assert wd.tick() == "stuck_submit"
+        clock.advance(1)
+        assert wd.tick() is None
+
+    def test_silent_below_threshold(self):
+        clock = FakeClock()
+        stuck_for = [44.0]
+        wd = self._wd(clock, stuck_for)
+        clock.advance(1)
+        assert wd.tick() is None
+
+    def test_healthy_never_fires(self):
+        # A healthy accept completes in milliseconds: the probe returns 0.0 on
+        # the next tick. Must never be reported as wedged.
+        clock = FakeClock()
+        stuck_for = [0.0]
+        wd = self._wd(clock, stuck_for)
+        for _ in range(200):
+            clock.advance(5)
+            assert wd.tick() is None
+
+    def test_rearms_after_accept_completes(self):
+        clock = FakeClock()
+        stuck_for = [50.0]
+        wd = self._wd(clock, stuck_for)
+        clock.advance(1)
+        assert wd.tick() == "stuck_submit"
+        stuck_for[0] = 0.0  # it finally returned
+        clock.advance(1)
+        assert wd.tick() is None
+        stuck_for[0] = 50.0  # a second, independent wedge
+        clock.advance(1)
+        assert wd.tick() == "stuck_submit"
+
+
+class TestDurableTrace:
+    """The on-screen channel dies exactly when it is needed.
+
+    ``display.warn`` renders through prompt_toolkit, which is the machinery
+    that breaks in a prompt wedge — so the trace file is the only durable
+    record. These tests pin both halves: events reach the trace, and the
+    periodic heartbeat reaches the trace *without* painting on the live prompt.
+    """
+
+    def test_heartbeat_writes_at_interval(self):
+        clock = FakeClock()
+        lines = []
+        wd = PromptWatchdog(
+            is_at_prompt=lambda: True,
+            fd=0,
+            select_fn=lambda r, w, x, t: ([], [], []),
+            monotonic=clock,
+            kill_fn=lambda pid, sig: None,
+            getpid=lambda: 999,
+            trace=lines.append,
+            trace_interval=30.0,
+        )
+        wd.tick()  # first tick traces immediately
+        assert len(lines) == 1
+        assert "alive at prompt" in lines[0]
+        clock.advance(10)
+        wd.tick()
+        assert len(lines) == 1  # throttled
+        clock.advance(21)
+        wd.tick()
+        assert len(lines) == 2  # interval elapsed
+
+    def test_heartbeat_never_paints_on_screen(self):
+        # A heartbeat every 30s printed into the prompt line would be noise on
+        # a healthy terminal — trace only.
+        clock = FakeClock()
+        screen = []
+        lines = []
+        wd = PromptWatchdog(
+            is_at_prompt=lambda: True,
+            fd=0,
+            select_fn=lambda r, w, x, t: ([], [], []),
+            monotonic=clock,
+            kill_fn=lambda pid, sig: None,
+            getpid=lambda: 999,
+            trace=lines.append,
+            logger=screen.append,
+            trace_interval=30.0,
+        )
+        for _ in range(10):
+            clock.advance(30)
+            wd.tick()
+        assert len(lines) >= 5
+        assert screen == []
+
+    def test_escalations_are_traced(self):
+        # An escalation the user never sees is the failure this fixes: SIGWINCH
+        # and SIGINT must leave a durable line even when the screen is dead.
+        clock = FakeClock()
+        lines = []
+        wd = PromptWatchdog(
+            is_at_prompt=lambda: True,
+            fd=0,
+            threshold=60.0,
+            winch_grace=15.0,
+            select_fn=lambda r, w, x, t: ([r[0]], [], []),
+            monotonic=clock,
+            kill_fn=lambda pid, sig: None,
+            getpid=lambda: 999,
+            trace=lines.append,
+            trace_interval=10_000.0,  # keep heartbeats out of the way
+        )
+        clock.advance(1)
+        wd.tick()
+        clock.advance(60)
+        assert wd.tick() == "winch"
+        clock.advance(15)
+        assert wd.tick() == "sigint"
+        joined = "\n".join(lines)
+        assert "SIGWINCH" in joined
+        assert "SIGINT" in joined

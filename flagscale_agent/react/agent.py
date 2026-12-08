@@ -1926,18 +1926,52 @@ class WorkerAgent:
         from flagscale_agent.react.paths import get_input_history_file
         history_file = get_input_history_file()
         os.makedirs(os.path.dirname(history_file), exist_ok=True)
+        # ── watchdog trace sink ──────────────────────────────────────────
+        # The on-screen warning path (``display.warn``) renders *through*
+        # prompt_toolkit, which is the very machinery that breaks when the
+        # prompt wedges — so an alert painted there can be invisible exactly
+        # when it is needed. On 2026-12-08 a dead prompt went five hours with
+        # no record of whether the watchdog even ran; this file fixes that by
+        # appending outside every rendering path.
+        watchdog_log = os.path.join(os.path.dirname(history_file), "watchdog.log")
+
+        def _watchdog_trace(msg: str) -> None:
+            """Append one watchdog event to a durable, render-free log."""
+            try:
+                if os.path.getsize(watchdog_log) > 4 * 1024 * 1024:
+                    os.replace(watchdog_log, watchdog_log + ".1")
+            except Exception:
+                pass
+            try:
+                with open(watchdog_log, "a", encoding="utf-8") as fh:
+                    fh.write(
+                        f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] "
+                        f"pid={os.getpid()} {msg}\n"
+                    )
+            except Exception:
+                pass
         completer = WordCompleter(
             ["/quit", "/reload", "/resume", "/session"],
             sentence=True,
         )
         # Key bindings: Enter submits, but pasted newlines are preserved
         kb = KeyBindings()
+        submit_state = {"started": None}
 
         @kb.add("enter", filter=~vi_insert_mode & ~emacs_insert_mode)
         @kb.add("enter", filter=vi_insert_mode | emacs_insert_mode)
         def _submit(event):
             """Enter always submits (even in multiline mode)."""
-            event.current_buffer.validate_and_handle()
+            # Stamp the accept window. If ``validate_and_handle`` never returns
+            # — e.g. the history append blocks on a wedged network filesystem —
+            # no input signal can see it: the key was read *and* dispatched, so
+            # the kernel buffer and prompt_toolkit's queues are both empty.
+            # This stamp is the only evidence of that state.
+            submit_state["started"] = time.monotonic()
+            try:
+                event.current_buffer.validate_and_handle()
+            finally:
+                submit_state["started"] = None
 
         def _build_session():
             return PromptSession(
@@ -1989,6 +2023,11 @@ class WorkerAgent:
             # thief alive and still eating keys. Kill the thief instead.
             reap_tty_readers(logger=display.warn)
 
+        def _submit_probe() -> float:
+            """Seconds a submitted line has been stuck inside the accept path."""
+            started = submit_state["started"]
+            return 0.0 if started is None else time.monotonic() - started
+
         def _pending_input_backlog() -> bool:
             """Keys read off the tty but not yet dispatched by prompt_toolkit.
 
@@ -2015,6 +2054,8 @@ class WorkerAgent:
             pending_probe=_pending_input_backlog,
             tty_reader_probe=_tty_reader_probe,
             on_tty_reader=_on_tty_reader,
+            submit_probe=_submit_probe,
+            trace=_watchdog_trace,
             logger=display.warn,
         )
         watchdog.start()

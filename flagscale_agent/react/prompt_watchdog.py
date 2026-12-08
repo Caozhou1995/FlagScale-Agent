@@ -66,6 +66,10 @@ class PromptWatchdog:
         pending_probe=None,
         tty_reader_probe=None,
         on_tty_reader=None,
+        submit_probe=None,
+        submit_threshold=45.0,
+        trace=None,
+        trace_interval=30.0,
         interval=2.0,
         threshold=60.0,
         winch_grace=15.0,
@@ -80,6 +84,10 @@ class PromptWatchdog:
         self._pending_probe = pending_probe
         self._tty_reader_probe = tty_reader_probe
         self._on_tty_reader = on_tty_reader
+        self._submit_probe = submit_probe
+        self._submit_threshold = submit_threshold
+        self._trace = trace
+        self._trace_interval = trace_interval
         self._fd = fd if fd is not None else self._default_fd()
         self._interval = interval
         self._threshold = threshold
@@ -95,7 +103,49 @@ class PromptWatchdog:
         self._fired_sigint = False
         self._reader_since = None
         self._fired_reader = False
+        self._fired_submit = False
+        self._last_trace = None
         self._thread = None
+
+    # ── durability ───────────────────────────────────────────────────────────
+    #
+    # ``logger`` (the on-screen channel) is useless exactly when it matters
+    # most: while the prompt loop is wedged, prompt_toolkit's renderer is the
+    # thing that is broken, so a ``display.warn`` line is never painted. The
+    # 2026-12-08 incident ran five hours with *no* record of whether the
+    # watchdog was even alive. ``trace`` is the durable channel: a plain
+    # append to a file, independent of the rendering path, so the state at the
+    # moment of a wedge survives it.
+
+    def _emit(self, msg):
+        """Record ``msg`` on the durable trace channel and the screen logger."""
+        if self._trace is not None:
+            try:
+                self._trace(msg)
+            except Exception:
+                pass
+        try:
+            self._logger(msg)
+        except Exception:
+            pass
+
+    def _submit_stuck_seconds(self):
+        """Seconds an ``accept`` has been in flight, or 0.0 when none is.
+
+        Covers the wedge class the two input signals are structurally blind
+        to: the keystroke was read *and* dispatched, the Enter binding ran
+        ``buffer.validate_and_handle()``, and the accept handler has not
+        returned since — typically blocked in a synchronous write on a wedged
+        network filesystem. Nothing is left in the kernel buffer or in
+        prompt_toolkit's queues, so ``select`` and ``pending_probe`` both read
+        empty and the watchdog stays silent forever.
+        """
+        if self._submit_probe is None:
+            return 0.0
+        try:
+            return float(self._submit_probe() or 0.0)
+        except Exception:
+            return 0.0
 
     @staticmethod
     def _default_fd():
@@ -158,6 +208,30 @@ class PromptWatchdog:
         except Exception:
             return False
 
+    def _heartbeat(self, now):
+        """Periodically record that the watchdog is alive and what it sees.
+
+        The 2026-12-08 outage produced no evidence that the watchdog existed at
+        all — the state had to be reconstructed from ``/proc``. One line every
+        ``trace_interval`` seconds while a prompt is showing makes the next
+        incident a two-minute read: it says the watcher is running, that a
+        prompt is up, and whether either input signal had content.
+        """
+        if self._trace is None:
+            return
+        if self._last_trace is not None and (now - self._last_trace) < self._trace_interval:
+            return
+        self._last_trace = now
+        try:
+            # Trace only — a heartbeat must never paint on the live prompt.
+            self._trace(
+                "prompt watchdog: alive at prompt "
+                f"(input_pending={self._input_pending()}, "
+                f"submit_in_flight={self._submit_stuck_seconds():.1f}s)"
+            )
+        except Exception:
+            pass
+
     def tick(self):
         """Run one evaluation.
 
@@ -171,6 +245,7 @@ class PromptWatchdog:
             return None
 
         now = self._monotonic()
+        self._heartbeat(now)
 
         # Stage 0 — root-cause recovery. If a foreign process is draining our
         # tty, no amount of SIGWINCH/SIGINT to *this* process helps: the thief
@@ -189,7 +264,7 @@ class PromptWatchdog:
                         self._on_tty_reader()
                     except Exception:
                         pass
-                self._logger(
+                self._emit(
                     "prompt watchdog: foreign process has held the tty as stdin "
                     f"for {now - self._reader_since:.0f}s — reaping it to recover "
                     "prompt input"
@@ -200,6 +275,32 @@ class PromptWatchdog:
         # (symptom-level) input-pending checks.
         self._reader_since = None
         self._fired_reader = False
+
+        # Stage 0.5 — the accept-in-flight wedge. Structurally invisible to
+        # every signal above: the keystroke was read *and* dispatched, so the
+        # kernel buffer and prompt_toolkit's queues are both empty, yet
+        # ``prompt()`` never returns because the accept handler is blocked
+        # (typically a synchronous history write on a wedged network
+        # filesystem — ``ofs_tjobq_timedwait_locked`` on 2026-12-08). Signals
+        # cannot break an uninterruptible filesystem wait, so this stage
+        # records the state instead of escalating: the durable trace is the
+        # recovery aid, and a loud screen warning tells the user why typing
+        # died. Checked before the input signals because those read empty here.
+        stuck = self._submit_stuck_seconds()
+        if stuck >= self._submit_threshold:
+            if not self._fired_submit:
+                self._fired_submit = True
+                self._emit(
+                    "prompt watchdog: WEDGED IN ACCEPT — a submitted line has "
+                    f"been in flight for {stuck:.0f}s (threshold "
+                    f"{self._submit_threshold:.0f}s). Keys are consumed and "
+                    "dispatched but prompt() never returned, so keystrokes now "
+                    "do nothing. SIGINT cannot break a blocked filesystem "
+                    "write; restart the process if this does not clear."
+                )
+                return "stuck_submit"
+            return None
+        self._fired_submit = False
 
         if not self._input_pending():
             # Healthy: nothing waiting, or the loop already consumed it.
@@ -216,7 +317,7 @@ class PromptWatchdog:
             self._fired_winch = True
             self._nudged_at = now
             self._kill(self._getpid(), signal.SIGWINCH)
-            self._logger(
+            self._emit(
                 "prompt watchdog: stdin readable but unconsumed for "
                 f"{now - self._pending_since:.0f}s — sent SIGWINCH to re-arm"
             )
@@ -237,7 +338,7 @@ class PromptWatchdog:
                 except Exception:
                     pass
             self._kill(self._getpid(), signal.SIGINT)
-            self._logger(
+            self._emit(
                 "prompt watchdog: input still unconsumed — sent SIGINT to break "
                 "the wedged prompt and rebuild the session"
             )
