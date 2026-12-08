@@ -53,6 +53,67 @@ import threading
 import time
 
 
+def tty_mode(fd=0):
+    """Return ``"cooked"`` if ``fd`` is in canonical mode, ``"raw"`` if not.
+
+    A live ``prompt_toolkit`` prompt holds its terminal in raw mode; that is
+    what makes a keystroke available to ``read`` the instant it is typed. If
+    something puts the tty back into canonical mode the prompt goes deaf while
+    every other signal stays quiet: a canonical line is released only when NL
+    arrives, and raw mode leaves ICRNL off, so the Enter key's CR never
+    terminates the line — the bytes wait in the kernel's line buffer, where
+    ``select`` does not count a partial line as readable. ``None`` means "not
+    a tty, or unreadable", so a broken query can never trip the watchdog.
+    """
+    try:
+        import termios
+
+        if not os.isatty(fd):
+            return None
+        lflag = termios.tcgetattr(fd)[3]
+    except Exception:
+        return None
+    return "cooked" if (lflag & termios.ICANON) else "raw"
+
+
+def force_raw_mode(fd=0):
+    """Put ``fd`` back into the raw mode a live prompt requires.
+
+    The repair is the inverse of the cause, not a signal: leaving canonical
+    mode releases whatever the user already typed instead of discarding it (a
+    SIGINT would throw the half-written line away), and the prompt's own reader
+    then consumes those bytes as if they had just arrived. ``TCSADRAIN``
+    deliberately — not ``TCSAFLUSH``, which would discard exactly the buffered
+    line this exists to rescue. Returns ``True`` only when a read-back confirms
+    canonical mode is off.
+    """
+    try:
+        import termios
+
+        if not os.isatty(fd):
+            return False
+        attrs = termios.tcgetattr(fd)
+        # Mirror prompt_toolkit's own ``raw_mode`` patch exactly
+        # (``prompt_toolkit/input/vt100.py``: ``_patch_lflag`` clears
+        # ECHO|ICANON|IEXTEN|ISIG, ``_patch_iflag`` clears
+        # IXON|IXOFF|ICRNL|INLCR|IGNCR, then VMIN=1). Restoring less than that
+        # is NOT the mode the prompt set: leaving ICRNL on rewrites Enter's CR
+        # to NL, and leaving ICANON on is the wedge itself.
+        attrs[0] &= ~(
+            termios.IXON
+            | termios.IXOFF
+            | termios.ICRNL
+            | termios.INLCR
+            | termios.IGNCR
+        )
+        attrs[3] &= ~(termios.ICANON | termios.ECHO | termios.ISIG | termios.IEXTEN)
+        attrs[6][termios.VMIN] = 1
+        termios.tcsetattr(fd, termios.TCSADRAIN, attrs)
+        return not (termios.tcgetattr(fd)[3] & termios.ICANON)
+    except Exception:
+        return False
+
+
 class PromptWatchdog:
     """Detects an interactive prompt whose input loop has stopped consuming
     keystrokes, and escalates (SIGWINCH -> SIGINT) to unstick it."""
@@ -66,8 +127,11 @@ class PromptWatchdog:
         pending_probe=None,
         tty_reader_probe=None,
         on_tty_reader=None,
+        tty_mode_probe=None,
+        on_cooked_tty=None,
         submit_probe=None,
         submit_threshold=45.0,
+        raw_grace=5.0,
         trace=None,
         trace_interval=30.0,
         interval=2.0,
@@ -84,6 +148,9 @@ class PromptWatchdog:
         self._pending_probe = pending_probe
         self._tty_reader_probe = tty_reader_probe
         self._on_tty_reader = on_tty_reader
+        self._tty_mode_probe = tty_mode_probe
+        self._on_cooked_tty = on_cooked_tty
+        self._raw_grace = raw_grace
         self._submit_probe = submit_probe
         self._submit_threshold = submit_threshold
         self._trace = trace
@@ -104,6 +171,8 @@ class PromptWatchdog:
         self._reader_since = None
         self._fired_reader = False
         self._fired_submit = False
+        self._cooked_since = None
+        self._fired_raw = False
         self._last_trace = None
         self._thread = None
 
@@ -208,6 +277,22 @@ class PromptWatchdog:
         except Exception:
             return False
 
+    def _tty_mode(self):
+        """Return ``"cooked"`` when the tty is in canonical mode, else ``"raw"``.
+
+        A prompt_toolkit prompt holds the terminal in raw mode; anything that
+        flips ICANON back on silently swallows keystrokes (see the Stage 0.75
+        comment in :meth:`tick`). ``None`` means "not measurable here" — the
+        probe is absent or failed — so a broken probe can never trip the
+        watchdog.
+        """
+        if self._tty_mode_probe is None:
+            return None
+        try:
+            return self._tty_mode_probe()
+        except Exception:
+            return None
+
     def _heartbeat(self, now):
         """Periodically record that the watchdog is alive and what it sees.
 
@@ -227,7 +312,8 @@ class PromptWatchdog:
             self._trace(
                 "prompt watchdog: alive at prompt "
                 f"(input_pending={self._input_pending()}, "
-                f"submit_in_flight={self._submit_stuck_seconds():.1f}s)"
+                f"submit_in_flight={self._submit_stuck_seconds():.1f}s, "
+                f"tty={self._tty_mode()})"
             )
         except Exception:
             pass
@@ -302,6 +388,80 @@ class PromptWatchdog:
             return None
         self._fired_submit = False
 
+        # Stage 0.75 — the cooked-tty wedge (fourth class, reproduced
+        # 2026-12-08). While a prompt is showing, prompt_toolkit guarantees the
+        # terminal is in raw mode; that is what makes a keystroke available to
+        # ``read`` immediately. If something puts the tty back into *canonical*
+        # mode, every signal above goes blind at once: a canonical line is only
+        # delivered once NEWLINE arrives, and raw mode leaves ICRNL off, so the
+        # Enter key (CR) never terminates the line — the bytes sit in the
+        # kernel's line buffer, ``select`` reports nothing (partial lines are
+        # invisible to it), prompt_toolkit's userspace queues stay empty, and the
+        # prompt is dead until the tty is raw again. Measured on a live prompt:
+        # cooked -> "type + Enter" delivered nothing for 3s; restoring raw
+        # delivered the buffered line in under a second.
+        #
+        # The fix is the cause's inverse, not a signal: re-enter raw mode on the
+        # tty. This is attempted first because it is cheap, non-destructive and
+        # keeps the user's already-typed line (a SIGINT would discard it). Only
+        # if the terminal will not stay raw do the SIGWINCH/SIGINT stages run.
+        if self._tty_mode() == "cooked":
+            if self._cooked_since is None:
+                self._cooked_since = now
+            held = now - self._cooked_since
+            if not self._fired_raw:
+                if held < self._raw_grace:
+                    return None
+                self._fired_raw = True
+                self._nudged_at = now
+                healed = False
+                if self._on_cooked_tty is not None:
+                    try:
+                        healed = bool(self._on_cooked_tty())
+                    except Exception:
+                        healed = False
+                self._emit(
+                    "prompt watchdog: WEDGED IN COOKED MODE — the tty is in "
+                    f"canonical mode while a prompt is showing (held {held:.0f}s), "
+                    "so keystrokes cannot be delivered (a canonical line ends "
+                    "only on NL and raw mode leaves ICRNL off). "
+                    + (
+                        "Re-entered raw mode on the tty."
+                        if healed
+                        else "Raw-mode re-entry FAILED — escalating."
+                    )
+                )
+                return "tty_raw" if healed else None
+            # Heal attempted: escalate only if the tty is *still* cooked.
+            if not self._fired_winch and (now - self._nudged_at) >= self._winch_grace:
+                self._fired_winch = True
+                self._kill(self._getpid(), signal.SIGWINCH)
+                self._emit(
+                    "prompt watchdog: tty still cooked after raw-mode re-entry — "
+                    "sent SIGWINCH to re-arm"
+                )
+                return "winch"
+            if (
+                self._fired_winch
+                and not self._fired_sigint
+                and (now - self._nudged_at) >= 2 * self._winch_grace
+            ):
+                self._fired_sigint = True
+                if self._on_sigint is not None:
+                    try:
+                        self._on_sigint()
+                    except Exception:
+                        pass
+                self._kill(self._getpid(), signal.SIGINT)
+                self._emit(
+                    "prompt watchdog: tty could not be held in raw mode — sent "
+                    "SIGINT to break the wedged prompt and rebuild the session"
+                )
+                return "sigint"
+            return None
+        self._cooked_since = None
+        self._fired_raw = False
+
         if not self._input_pending():
             # Healthy: nothing waiting, or the loop already consumed it.
             self._reset()
@@ -353,6 +513,8 @@ class PromptWatchdog:
         self._fired_sigint = False
         self._reader_since = None
         self._fired_reader = False
+        self._cooked_since = None
+        self._fired_raw = False
 
     def _loop(self):
         while True:
@@ -368,6 +530,7 @@ class PromptWatchdog:
             self._fd is None
             and self._pending_probe is None
             and self._tty_reader_probe is None
+            and self._tty_mode_probe is None
         ) or self._thread is not None:
             return
         self._thread = threading.Thread(

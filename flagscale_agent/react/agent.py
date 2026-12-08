@@ -2013,8 +2013,10 @@ class WorkerAgent:
         # rebuild the prompt session instead of treating it as a user exit.
         from flagscale_agent.react.prompt_watchdog import (
             PromptWatchdog,
+            force_raw_mode,
             foreign_tty_readers,
             reap_tty_readers,
+            tty_mode,
         )
         guard_state = {"at_prompt": False}
         watchdog_state = {"tripped": False}
@@ -2069,6 +2071,8 @@ class WorkerAgent:
             pending_probe=_pending_input_backlog,
             tty_reader_probe=_tty_reader_probe,
             on_tty_reader=_on_tty_reader,
+            tty_mode_probe=lambda: tty_mode(0),
+            on_cooked_tty=lambda: force_raw_mode(0),
             submit_probe=_submit_probe,
             trace=_watchdog_trace,
             logger=display.warn,

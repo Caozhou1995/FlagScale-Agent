@@ -23,11 +23,19 @@ SIGWINCH -> SIGINT to force the loop to break and rebuild.
 All effects are injected so the decision logic is verified deterministically.
 """
 
+import os
+import select
 import signal
+import termios
+import tty
 
 import pytest
 
-from flagscale_agent.react.prompt_watchdog import PromptWatchdog
+from flagscale_agent.react.prompt_watchdog import (
+    PromptWatchdog,
+    force_raw_mode,
+    tty_mode,
+)
 
 
 class FakeClock:
@@ -763,3 +771,273 @@ class TestDurableTrace:
         joined = "\n".join(lines)
         assert "SIGWINCH" in joined
         assert "SIGINT" in joined
+
+
+class TestCookedTtyWedge:
+    """The fourth wedge class: the tty was left in canonical mode.
+
+    Reproduced 2026-12-08 on a *live* prompt. With the terminal back in
+    canonical mode a typed line plus Enter delivers nothing — a canonical line
+    is released only when NL arrives, and raw mode leaves ICRNL off, so the
+    Enter key's CR never terminates it — while ``select`` and the
+    prompt_toolkit backlog both stay empty, because the kernel counts only
+    whole lines. Restoring raw mode on the same prompt delivered the buffered
+    line in well under a second.
+
+    So the repair is the inverse of the cause (re-enter raw mode, keeping
+    whatever the user already typed), not a signal; escalation to
+    SIGWINCH/SIGINT is only for a tty that refuses to stay raw.
+    """
+
+    @staticmethod
+    def _wd(clock, mode, heal=(True,), at_prompt=True, trace=None):
+        """Watchdog with a mutable tty-mode cell and a recording heal hook."""
+        calls = []
+        kills = []
+        state = {"mode": mode}
+
+        def _probe():
+            return state["mode"]
+
+        def _heal():
+            calls.append(clock.t)
+            healed = heal[min(len(calls) - 1, len(heal) - 1)]
+            if healed:
+                state["mode"] = "raw"
+            return healed
+
+        wd = PromptWatchdog(
+            is_at_prompt=lambda: at_prompt,
+            fd=0,
+            threshold=60.0,
+            winch_grace=15.0,
+            raw_grace=5.0,
+            select_fn=lambda r, w, x, t: ([], [], []),
+            monotonic=clock,
+            kill_fn=lambda pid, sig: kills.append(sig),
+            getpid=lambda: 999,
+            tty_mode_probe=_probe,
+            on_cooked_tty=_heal,
+            trace=trace,
+            logger=lambda m: None,
+        )
+        return wd, calls, kills
+
+    def test_heals_a_cooked_tty(self):
+        clock = FakeClock()
+        wd, calls, kills = self._wd(clock, "cooked")
+        assert wd.tick() is None  # inside the raw-grace window
+        assert calls == []
+        clock.advance(6)
+        assert wd.tick() == "tty_raw"
+        assert calls == [6.0]
+        assert kills == []
+        # Healed: the tty reads raw on the next tick and nothing escalates.
+        clock.advance(6)
+        assert wd.tick() is None
+        assert calls == [6.0]
+        assert kills == []
+
+    def test_healthy_raw_never_fires(self):
+        clock = FakeClock()
+        wd, calls, kills = self._wd(clock, "raw")
+        for _ in range(200):
+            clock.advance(5)
+            assert wd.tick() is None
+        assert calls == []
+        assert kills == []
+
+    def test_escalates_only_when_the_tty_stays_cooked(self):
+        clock = FakeClock()
+        wd, calls, kills = self._wd(clock, "cooked", heal=(False,))
+        assert wd.tick() is None  # first observation starts the grace window
+        clock.advance(6)
+        assert wd.tick() is None  # heal attempted, reported but not believed
+        assert calls == [6.0]
+        clock.advance(1)
+        assert wd.tick() is None  # still inside the winch grace
+        clock.advance(14)  # 15s after the heal attempt
+        assert wd.tick() == "winch"
+        clock.advance(1)
+        assert wd.tick() is None
+        clock.advance(14)  # 30s after the heal attempt
+        assert wd.tick() == "sigint"
+        assert kills == [signal.SIGWINCH, signal.SIGINT]
+
+    def test_heal_fires_only_once_per_wedge(self):
+        clock = FakeClock()
+        wd, calls, _ = self._wd(clock, "cooked", heal=(False,))
+        assert wd.tick() is None  # first observation starts the grace window
+        clock.advance(6)
+        assert wd.tick() is None
+        for _ in range(5):
+            clock.advance(1)
+            wd.tick()
+        assert calls == [6.0]
+
+    def test_rearms_after_recovering(self):
+        clock = FakeClock()
+        wd, calls, _ = self._wd(clock, "cooked")
+        assert wd.tick() is None  # first observation starts the grace window
+        clock.advance(6)
+        assert wd.tick() == "tty_raw"
+        clock.advance(1)
+        assert wd.tick() is None  # raw observed: the wedge state is cleared
+        # A second, independent cooked episode must heal again rather than
+        # stay silent behind the first one's ``_fired_raw`` flag.
+        wd._tty_mode_probe = lambda: "cooked"
+        assert wd.tick() is None  # the new episode's grace window starts here
+        clock.advance(6)
+        assert wd.tick() == "tty_raw"
+        assert len(calls) == 2
+
+    def test_not_at_prompt_never_heals(self):
+        clock = FakeClock()
+        wd, calls, kills = self._wd(clock, "cooked", at_prompt=False)
+        clock.advance(120)
+        assert wd.tick() is None
+        assert calls == []
+        assert kills == []
+
+    def test_probe_failure_is_ignored(self):
+        values = []
+
+        def _boom():
+            raise OSError("tcgetattr failed")
+
+        clock = FakeClock()
+        wd = PromptWatchdog(
+            is_at_prompt=lambda: True,
+            fd=0,
+            threshold=60.0,
+            winch_grace=15.0,
+            select_fn=lambda r, w, x, t: ([], [], []),
+            monotonic=clock,
+            kill_fn=lambda pid, sig: values.append(sig),
+            getpid=lambda: 999,
+            tty_mode_probe=_boom,
+            on_cooked_tty=lambda: True,
+            logger=lambda m: None,
+        )
+        clock.advance(120)
+        assert wd.tick() is None
+        assert values == []
+
+    def test_unwired_probe_is_inert(self):
+        clock = FakeClock()
+        wd = PromptWatchdog(
+            is_at_prompt=lambda: True,
+            fd=0,
+            threshold=60.0,
+            select_fn=lambda r, w, x, t: ([], [], []),
+            monotonic=clock,
+            kill_fn=lambda pid, sig: None,
+            getpid=lambda: 999,
+            logger=lambda m: None,
+        )
+        assert wd._tty_mode() is None
+        clock.advance(120)
+        assert wd.tick() is None
+
+    def test_heartbeat_reports_the_tty_mode(self):
+        clock = FakeClock()
+        lines = []
+        wd, _, _ = self._wd(clock, "cooked", trace=lines.append)
+        clock.advance(1)
+        wd.tick()
+        assert any("tty=cooked" in line for line in lines), lines
+
+
+class TestRawModeRestore:
+    """The repair itself, on a real pty — no mocks.
+
+    The kernel's line discipline is the mechanism under test: a typed line in
+    canonical mode is queued but invisible to ``select`` (which is exactly why
+    the older probes reported a dead prompt as healthy), and the repair must
+    both flip the flag and *release that buffered line*, because "typing works
+    again" is what the operator actually experiences.
+    """
+
+    def test_non_tty_is_unknowable_and_unfixable(self):
+        r, w = os.pipe()
+        try:
+            assert tty_mode(w) is None
+            assert force_raw_mode(w) is False
+        finally:
+            os.close(r)
+            os.close(w)
+
+    def test_mode_reads_cooked_then_raw(self):
+        master, slave = os.openpty()
+        try:
+            attrs = termios.tcgetattr(slave)
+            attrs[3] |= termios.ICANON | termios.ECHO | termios.ISIG
+            termios.tcsetattr(slave, termios.TCSANOW, attrs)
+            assert tty_mode(slave) == "cooked"
+            assert force_raw_mode(slave) is True
+            assert tty_mode(slave) == "raw"
+            lflag = termios.tcgetattr(slave)[3]
+            assert not lflag & (termios.ICANON | termios.ECHO | termios.ISIG | termios.IEXTEN)
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def test_repair_restores_the_iflag_patch_too(self):
+        """Restoring lflag alone is not the mode the prompt set.
+
+        ``prompt_toolkit``'s ``raw_mode`` patches **two** words
+        (``input/vt100.py``): ``_patch_lflag`` clears ECHO|ICANON|IEXTEN|ISIG
+        and ``_patch_iflag`` clears IXON|IXOFF|ICRNL|INLCR|IGNCR. A heal that
+        fixes only lflag leaves ICRNL on, so the operator's Enter (CR) reaches
+        the prompt rewritten as NL — a different byte than the terminal sent,
+        invisible to any check that only reads lflag. Both halves are asserted
+        here, plus the delivered byte.
+        """
+        master, slave = os.openpty()
+        try:
+            attrs = termios.tcgetattr(slave)
+            attrs[3] |= termios.ICANON
+            attrs[0] |= termios.ICRNL | termios.IXON | termios.INLCR | termios.IGNCR
+            termios.tcsetattr(slave, termios.TCSANOW, attrs)
+            assert bool(termios.tcgetattr(slave)[0] & termios.ICRNL)  # precondition
+            assert force_raw_mode(slave) is True
+            iflag = termios.tcgetattr(slave)[0]
+            assert not iflag & (
+                termios.IXON
+                | termios.IXOFF
+                | termios.ICRNL
+                | termios.INLCR
+                | termios.IGNCR
+            ), hex(iflag)
+            os.write(master, b"hi\r")
+            assert select.select([slave], [], [], 2.0)[0] == [slave]
+            assert os.read(slave, 100) == b"hi\r"  # CR not translated to NL
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def test_cooked_hides_a_typed_line_and_the_fix_releases_it(self):
+        master, slave = os.openpty()
+        try:
+            attrs = termios.tcgetattr(slave)
+            attrs[3] |= termios.ICANON
+            termios.tcsetattr(slave, termios.TCSANOW, attrs)
+            os.write(master, b"hello")  # the operator types, without Enter
+            assert select.select([slave], [], [], 0.2)[0] == []  # the wedge
+            assert force_raw_mode(slave) is True
+            assert select.select([slave], [], [], 2.0)[0] == [slave]
+            assert os.read(slave, 100) == b"hello"
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def test_restore_is_a_no_op_when_already_raw(self):
+        master, slave = os.openpty()
+        try:
+            tty.setraw(slave)
+            assert tty_mode(slave) == "raw"
+            assert force_raw_mode(slave) is True
+            assert tty_mode(slave) == "raw"
+        finally:
+            os.close(slave)
+            os.close(master)
