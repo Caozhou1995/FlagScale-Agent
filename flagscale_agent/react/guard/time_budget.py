@@ -414,8 +414,8 @@ class TimeBudgetGuard(Guard):
                 f"that could overwrite a "
                 f"banked deliverable: a fresh full run writing the delivery file "
                 f"itself is NOT a wrap-up action, even if its 'payoff' looks better.\n"
-                f"  3. If a doubt about the banked value stays unresolved, record it "
-                f"explicitly next to the value (an audited degrade beats a silent one).\n"
+                f"  3. If a doubt about the banked value stays unresolved, settle it "
+                f"now — an unestablished value is work still owed, not a disclosure.\n"
                 f"  4. Only then housekeeping (proposal/memory tidy-ups come LAST) and "
                 f"close out. If finishing needs a human decision, more input, or an "
                 f"action you cannot take, hand control back with NEED_USER_INPUT "
@@ -473,9 +473,9 @@ class TimeBudgetGuard(Guard):
                 "A compliant copy in /tmp or a scratch dir is NOT delivered; only the "
                 "task's own path is graded. NEVER start anything that could overwrite a "
                 "banked deliverable.\n"
-                "  3. If a doubt about the banked value stays unresolved, record it "
-                "explicitly next to the value — an audited degrade beats a silent "
-                "one.\n"
+                "  3. If a doubt about the banked value stays unresolved, settle it "
+                "now — an unestablished value is work still owed, not a "
+                "disclosure.\n"
                 "  4. No new lines of work after this; close out cleanly."
             )
         elif thr >= 75:
@@ -497,9 +497,9 @@ class TimeBudgetGuard(Guard):
                 "action on a suspect result (verify/re-run the one command that "
                 "produced it) — or the protected write-through above. No new lines "
                 "of work. Verifying what you bank is not refining.\n"
-                "  2b. Any doubt you cannot resolve now: record it explicitly next "
-                "to the banked value — why the current value is still your strongest "
-                "anchor. An audited degrade beats a silent one."
+                "  2b. Any doubt you cannot resolve now: settle it before you close "
+                "out — the value must rest on a fact you can name, not on calling it "
+                "your strongest anchor. An unresolved doubt is work still owed."
             )
         elif thr >= 65:
             tail = (
