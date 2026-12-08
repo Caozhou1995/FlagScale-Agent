@@ -415,7 +415,7 @@ class TimeBudgetGuard(Guard):
                 f"banked deliverable: a fresh full run writing the delivery file "
                 f"itself is NOT a wrap-up action, even if its 'payoff' looks better.\n"
                 f"  3. If a doubt about the banked value stays unresolved, settle it "
-                f"now — an unestablished value is work still owed, not a disclosure.\n"
+                f"now — a value that rests on no fact you can name is not a delivery.\n"
                 f"  4. Only then housekeeping (proposal/memory tidy-ups come LAST) and "
                 f"close out. If finishing needs a human decision, more input, or an "
                 f"action you cannot take, hand control back with NEED_USER_INPUT "
@@ -474,8 +474,8 @@ class TimeBudgetGuard(Guard):
                 "task's own path is graded. NEVER start anything that could overwrite a "
                 "banked deliverable.\n"
                 "  3. If a doubt about the banked value stays unresolved, settle it "
-                "now — an unestablished value is work still owed, not a "
-                "disclosure.\n"
+                "now — a value that rests on no fact you can name is not a "
+                "delivery.\n"
                 "  4. No new lines of work after this; close out cleanly."
             )
         elif thr >= 75:
