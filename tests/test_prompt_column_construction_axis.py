@@ -20,12 +20,15 @@ FLAT = re.sub(r"\s+", " ", PROMPT)
 
 def test_construction_is_named_alongside_the_boundary():
     assert "each column's boundary must be fixed by a datum you read" in FLAT.lower()
-    assert "and so must its construction" in FLAT
+    assert "; so must its construction" in FLAT
 
 
 def test_names_the_specific_failure_mode():
     # The exact shape observed: the offset was corrected, the construction was not.
-    assert "a right offset under it reads green and fails" in FLAT
+    # 2026-12-09: the vivid form of this clause was folded into the sentence that
+    # states the requirement itself (a checker sharing your generator certifies
+    # your own construction); pin that sentence instead.
+    assert "not one sharing your generator" in FLAT
 
 
 def test_clause_stays_task_agnostic():

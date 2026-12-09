@@ -52,7 +52,7 @@ def test_span_not_formula_ambiguity_is_pinned():
 def test_consumer_fixes_the_span_so_sweep_it():
     """The consumer's input construction is an axis: name how it fixes the
     span, and sweep that parameter like any other."""
-    assert "name the span the CONTRACT fixes (a stated definition, the tool's own rule, a reference in hand) and sweep that parameter" in FLAT
+    assert "name the span the CONTRACT fixes (a stated definition, the tool's rule, a reference in hand) and sweep it" in FLAT
 
 
 def test_reading_set_built_from_self_picked_offsets_is_incomplete():
@@ -71,7 +71,7 @@ def test_axes_multiply_and_are_enumerated():
 def test_do_not_trust_the_agreement_of_unchecked_rows():
     """Every row of the sweep agreeing is not evidence: the untried members
     must be checked before the agreement is trusted (the invisible miss)."""
-    assert "check the untried before trusting agreement" in FLAT
+    assert "check the untried" in FLAT
 
 
 def test_unseen_gate_axes_are_swept():

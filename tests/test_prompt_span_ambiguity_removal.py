@@ -28,7 +28,7 @@ def test_states_the_design_time_preference():
 
 def test_names_the_parameter_and_the_collapse():
     assert "When one free parameter decides whether that span extends" in FLAT
-    assert "the two readings collapse to a single value" in FLAT
+    assert "the readings collapse" in FLAT
 
 
 def test_names_the_unsatisfiable_case_fallback():
@@ -41,8 +41,8 @@ def test_names_the_unsatisfiable_case_fallback():
 
 def test_requires_a_test_of_the_collapse():
     # A claim of collapse that was never exercised is the failure mode.
-    assert "Test the collapse on a real instance" in FLAT
-    assert "another parameter is in control" in FLAT
+    assert "Disagreement on a real instance means another parameter controls it" in FLAT
+    assert "another parameter controls it" in FLAT
 
 
 def test_extends_the_measured_span_clause_it_depends_on():
@@ -50,7 +50,10 @@ def test_extends_the_measured_span_clause_it_depends_on():
     i = FLAT.find("Compute it on that matched span")
     j = FLAT.find("Span ambiguity is cheaper to remove than to satisfy")
     assert i != -1 and j != -1
-    assert 0 < j - i < 400, "must attach to the span clause, not float elsewhere"
+    # 2026-12-09: the clause gained its TERMINAL branch (what to do when no span
+    # clears all bounds), which sits between the two anchors; widen the window so
+    # the assertion still checks ATTACHMENT (same paragraph) not raw distance.
+    assert 0 < j - i < 700, "must attach to the span clause, not float elsewhere"
 
 
 def test_clause_stays_task_agnostic():

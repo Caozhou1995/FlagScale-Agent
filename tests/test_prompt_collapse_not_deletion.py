@@ -11,12 +11,12 @@ def test_collapse_boundary_clause_present():
 
 
 def test_collapse_never_licenses_deletion():
-    assert "never licensing DELETION of an element an authority requires" in FLAT
+    assert "never licenses DELETING an element an authority requires" in FLAT
 
 
 def test_collapse_boundary_sits_with_collapse_rule():
-    i = FLAT.index("the two readings collapse to a single value")
-    j = FLAT.index("never licensing DELETION")
+    i = FLAT.index("the readings collapse")
+    j = FLAT.index("never licenses DELETING")
     assert 0 < j - i < 800, (i, j)
 
 
@@ -26,5 +26,5 @@ def test_keep_the_element_directive_present():
 
 def test_no_benchmark_literals_in_new_clause():
     for bad in ("aatt", "bsei", "ggtctc", "clamp", "primer"):
-        assert bad not in FLAT[FLAT.index("never licensing DELETION") - 200:
-                               FLAT.index("never licensing DELETION") + 200].lower()
+        assert bad not in FLAT[FLAT.index("never licenses DELETING") - 200:
+                               FLAT.index("never licenses DELETING") + 200].lower()

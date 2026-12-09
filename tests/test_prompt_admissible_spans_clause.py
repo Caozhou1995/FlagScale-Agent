@@ -76,7 +76,7 @@ def test_demands_every_admissible_span():
     """Actionable, not advisory: compute each, ship the one clearing under all."""
     c = _clause()
     assert "Satisfy EVERY span" in c
-    assert "ship the one clearing the bound under all" in c
+    assert "ship the one clearing all bounds" in c
 
 
 def test_settles_each_end_independently():
@@ -91,7 +91,7 @@ def test_settles_each_end_independently():
     """
     c = _clause()
     assert "may narrow as readily as widen" in c
-    assert "settle EACH END on its own" in c
+    assert "settle EACH END" in c
     assert "one end may extend where the other does not" in c
     # The retired one-sided form is gone: on its own it licensed a symmetric guess.
     assert "the widest they admit" not in c
