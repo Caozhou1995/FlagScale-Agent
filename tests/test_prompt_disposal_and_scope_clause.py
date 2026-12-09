@@ -93,7 +93,7 @@ def test_underdetermined_is_the_resolution_step_for_enumerate():
     # to a standalone ENUMERATE step was dropped 2026-11-29: there is no such
     # step anywhere in the prompt, so it read as a dangling label.
     assert ("the resolution step for items enumerate flagged" in f
-            or "where the trap inventory's enumerated items get ruled on" in f)
+            or "the trap inventory's items get ruled on here" in f)
     # The block itself must still name every choice axis it rules on.
     clause = f[f.index("underdetermined choices"):]
     clause = clause[: clause.index("defensible means")] if "defensible means" in clause else clause[:2500]
