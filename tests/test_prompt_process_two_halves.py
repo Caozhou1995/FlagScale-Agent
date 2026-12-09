@@ -50,7 +50,7 @@ ANCHOR_AFTER = "A quoted rule can land on the wrong side."
 TOKENS = (
     "what must be true for it to RUN AT ALL",
     "the authority wins",
-    "An element the process STRIPS is free",
+    "requirements attach to what you build, not to what survives",
     "Apply the rule to EVERY item it covers",
 )
 
@@ -76,11 +76,12 @@ def test_clause_sits_inside_the_process_derivation_rule():
     assert i_before < i_head < i_after
 
 
-def test_authority_wins_comes_before_the_free_element_rule():
-    """Order carries the meaning: the tie-break first, then why omission is
-    never the cheap option."""
-    assert S.index("the authority wins") < S.index("An element the process STRIPS is free")
-    assert S.index("An element the process STRIPS is free") < S.index(
+def test_authority_wins_comes_before_the_consumed_region_rule():
+    """Order carries the meaning: the tie-break first, then why the part a later
+    step consumes cannot be reasoned away."""
+    assert S.index("the authority wins") < S.index(
+        "requirements attach to what you build, not to what survives")
+    assert S.index("requirements attach to what you build, not to what survives") < S.index(
         "Apply the rule to EVERY item it covers"
     )
 

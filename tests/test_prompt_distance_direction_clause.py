@@ -80,16 +80,16 @@ def test_same_count_on_either_side_satisfies_every_number():
 def test_requires_asserting_the_side_on_the_delivered_bytes():
     """The repaired behaviour: an order/offset assertion on the artifact."""
     body = _clause()
-    assert "assert the SIDE on the delivered bytes" in body
-    assert "must not sit at the very start" in body
-    assert "prefix is non-empty" in body
+    assert "Assert the SIDE the rule itself names on the delivered bytes" in body
+    assert "if it says before, the prefix must be non-empty" in body
+    assert "if after, the suffix" in body
 
 
 def test_a_count_or_substring_test_is_named_as_insufficient():
     """Why the naive check passes: it accepts either side."""
     body = _clause()
-    assert "A count or substring test accepts either" in body
-    assert "only an order/offset" in body
+    assert "a count or substring test accepts either" in body
+    assert "only an order or offset rejects one" in body
 
 
 def test_clause_stays_task_agnostic():

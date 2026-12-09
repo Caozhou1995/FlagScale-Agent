@@ -1,8 +1,9 @@
-"""WHEN ONE QUANTITY ADMITS SEVERAL SPANS, THE SPAN IS NOT YOURS TO CHOOSE.
+"""The definition fixes the span, not the solver -- and EVERY admissible span
+must clear the bound.
 
-Regression guard for the section-3 span clause. It pins the CURRENT prompt.py
-wording so the clause cannot decay back into silence, and it can go RED: the
-phrases asserted below appear only in that clause.
+Regression guard for the section-3 span rule. It pins the CURRENT prompt.py
+wording so the rule cannot decay back into silence, and it can go RED: the
+phrases asserted below appear only in this stretch of §3(b).
 
 Motivating measurement (2-trial batch, both trials): both cleared the
 structural axis every earlier trial failed, both kept every per-quantity value
@@ -14,11 +15,16 @@ and read INSIDE the bound on both sides. So the defect was span choice, not
 arithmetic: a check that shares the solver's assumed span cannot see it.
 
 Gates, all must hold against current bytes:
-  1. ANTI-DECAY: header + the load-bearing sentences present verbatim.
+  1. ANTI-DECAY: the load-bearing sentences present verbatim, inside §3.
   2. THE RULE IS ACTIONABLE: it says compute each span and ship the one that
      clears the bound under all — not merely "be careful about spans".
   3. NO TASK LITERAL: stated generically (no benchmark name, no domain noun,
      no numeric task bound) — that would be leakage into the graded prompt.
+
+Shape note: this rule used to be a standalone ALL-CAPS paragraph. It was folded
+into §3(b) as the same sentences at the same weight as the rest of the
+paragraph, so the slice below starts at its first sentence and ends at the next
+sub-section marker instead of at a header.
 """
 
 import re
@@ -27,35 +33,43 @@ from pathlib import Path
 PROMPT = Path(__file__).resolve().parents[1] / "flagscale_agent" / "react" / "prompt.py"
 TEXT = PROMPT.read_text(encoding="utf-8")
 
-_HEADER = "WHEN ONE QUANTITY ADMITS SEVERAL SPANS, THE SPAN IS NOT YOURS TO CHOOSE"
+_HEAD = "The span that matters is the one the MATERIAL forms"
+_NEXT_SECTION = "(b2) A REJECTED READING"
 
 
 def _clause() -> str:
-    start = TEXT.find(_HEADER)
-    assert start != -1, "span clause header missing from prompt.py"
-    return TEXT[start:].split("\n\n")[0]
+    start = TEXT.find(_HEAD)
+    assert start != -1, "span rule head missing from prompt.py"
+    end = TEXT.find(_NEXT_SECTION, start)
+    assert end != -1, "span rule has no following (b2) marker -- prompt shape changed"
+    return TEXT[start:end]
 
 
 def test_clause_present():
     c = _clause()
-    assert c, "empty clause"
+    assert len(c) > 900, f"span rule body unexpectedly short: {len(c)} chars"
     # It must live in section 3 (the measurement loop), beside the
     # wrong-side-of-a-bar verdict rule it refines.
     sec3 = TEXT.index("════ 3. THE LOOP ON A MEASUREMENT")
     sec4 = TEXT.index("════ 4. THE LOOP ON A FIELD")
-    assert sec3 < TEXT.index(_HEADER) < sec4
+    assert sec3 < TEXT.index(_HEAD) < sec4
 
 
 def test_states_the_span_is_not_the_solver_to_choose():
     c = _clause()
-    assert "THE SPAN IS NOT YOURS TO CHOOSE" in c
-    assert "the span you ASSUMED" in c
+    # The span comes from the material's own definition, not from what the
+    # solver meant to write.
+    assert "never the one you meant to write" in c
+    assert "what pairs or parses is decided by the input, not by the label you gave it" in c
+    # And when it is not the solver's to pick, both readings are carried.
+    assert "not yours to choose" in c
+    assert "compute the quantity under BOTH spans" in c
 
 
 def test_names_the_silent_green_failure():
     """The specific failure mode: a self-check on the wrong span reads green."""
     c = _clause()
-    assert "your check reads green, the comparison reads longer" in c
+    assert "your own check reads green while the comparison reads longer" in c
 
 
 def test_demands_every_admissible_span():
