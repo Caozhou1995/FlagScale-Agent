@@ -18,12 +18,12 @@ FLAT = re.sub(r"\s+", " ", P.SYSTEM_PROMPT_STATIC).strip()
 def test_recomputation_by_another_construction_is_named():
     """The rule must exist and must be phrased for ANY second construction, not
     just the span case already covered by (b2)."""
-    assert "may be RECOMPUTED from your bytes by another construction" in FLAT
+    assert "including a construction RECOMPUTED from your bytes" in FLAT
 
 
 def test_it_requires_clearing_the_bound_under_both():
     """Naming the risk is not enough: it must demand the bound hold under both."""
-    assert "clear the bound under both, not just yours" in FLAT
+    assert "clear the bound under both, not just the one you meant" in FLAT
 
 
 def test_it_attaches_to_the_both_span_instruction():
@@ -38,6 +38,6 @@ def test_clause_stays_task_agnostic():
     """No benchmark vocabulary -- the rule is general, not this task's instance."""
     for bad in ("ggtctc", "bsai", "primer", "clamp", "nEB", "overhang", "anneal"):
         assert bad.lower() not in FLAT[
-            FLAT.index("be RECOMPUTED from your bytes") - 300:
-            FLAT.index("be RECOMPUTED from your bytes") + 300
+            FLAT.index("RECOMPUTED from your bytes") - 300:
+            FLAT.index("RECOMPUTED from your bytes") + 300
         ].lower()

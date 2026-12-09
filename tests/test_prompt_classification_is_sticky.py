@@ -73,8 +73,13 @@ def test_the_verdict_does_not_get_revisited():
 
 def test_sticky_rule_sits_with_the_no_downgrade_rule():
     i = FLAT.find("An element a named standard requires is never optional.")
-    j = FLAT.find("NEVER downgrade")
-    assert i != -1 and j != -1 and 0 < j - i < 400, (
+    # 2026-12-09: the "do not downgrade for an unstated shape" duty now lives in
+    # the sentence that forbids closing a choice to fit a shape nobody stated.
+    j = FLAT.find("Do not close a choice to fit a shape nobody stated")
+    # 2026-12-09: the restored "never your own reclassification of the authority's
+    # own word" clause now sits between the two halves of this rule; widen the
+    # window so the assertion still checks adjacency (one clause) not distance.
+    assert i != -1 and j != -1 and 0 < j - i < 700, (
         "the two halves are one rule and must stay adjacent"
     )
 

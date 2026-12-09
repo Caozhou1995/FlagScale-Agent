@@ -20,7 +20,7 @@ FLAT = re.sub(r"\s+", " ", PROMPT)
 
 def test_construction_is_named_alongside_the_boundary():
     assert "each column's boundary must be fixed by a datum you read" in FLAT.lower()
-    assert "; so must its construction" in FLAT
+    assert ", and so must its construction" in FLAT
 
 
 def test_names_the_specific_failure_mode():
