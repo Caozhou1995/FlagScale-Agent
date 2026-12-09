@@ -42,15 +42,17 @@ def test_clause_states_simulator_is_defendant_not_judge(clause):
 
 
 def test_clause_requires_the_writeback_line(clause):
-    # the falsifier: a labelled gap marks an untestable premise
-    assert "is an open clause you must still close, never one passed over in silence" in clause
-    assert "load-bearing premise you could not test is an open clause you must still close" in clause
+    # the falsifier: a premise you could not test must be closed in the BYTES, and
+    # naming it (or marking its step skipped) does not close it
+    assert "a premise you could not test is closed only by the strictest reading in the bytes" in clause
+    assert "naming or skipping it is not closure" in clause
 
 
 def test_clause_silence_is_surfaced_not_filled(clause):
-    # silent gaps are stated honestly, never filled with a silent assumption
+    # silent gaps are stated honestly, never filled with a silent assumption -- and
+    # stating one is not the same as closing it
     assert "the only licence to proceed is a bound YOU chose, recorded in one line" in clause
-    assert "is an open clause you must still close, never one passed over in silence" in clause
+    assert "naming or skipping it is not closure" in clause
 
 
 def test_clause_invisible_judge_posture(clause):
@@ -76,14 +78,16 @@ def test_quantity_is_a_family_not_two_readings():
     A clause that caps the candidate set structurally loses the deciding
     member. The current wording keeps the FAMILY framing: enumerate every
     defensible reading, never anchor on a counted number, and sweep the axes
-    you did not try before trusting agreement.
+    you did not try before trusting agreement. The SOURCE of the enumeration
+    is the material and the named tool's own definition — not "the ones you
+    can name", which is the self-authored list (h) forbids.
     """
     start = SYSTEM_PROMPT_STATIC.index("(b) Which independent axes")
     end = SYSTEM_PROMPT_STATIC.index("(c) Could this check have gone red")
     s = " ".join(SYSTEM_PROMPT_STATIC[start:end].split())
     assert "axes multiply" in s
     assert "Never anchor on a counted number of variants" in s
-    assert "enumerate those you can name" in s
+    assert "enumerate the ones the material pairs and the tool's own definition admit" in s
 
 
 def test_candidates_killed_by_object_fact():
