@@ -27,9 +27,10 @@ element was free and omitted it on the partner primer.
 
 So the rule pinned here is the ESSENCE, not the case: a process model has two
 halves (output equality AND preconditions for it to run at all); when the named
-authority states a rule the model cannot derive, the authority wins; an element
-the process strips is free rather than irrelevant; and a rule applies to every
-item it covers, not to the one being worked on.
+authority states a rule the model cannot derive, the authority wins; the region a step
+consumes is what that step acts on, so its requirements attach there even when
+the product never carries it; and a rule applies to every item it covers, not
+to the one being worked on.
 
 Every assertion below can turn red: the clause is removed in `_ablated()` and
 each token test is re-run against the ablated string.
@@ -50,7 +51,8 @@ ANCHOR_AFTER = "A quoted rule can land on the wrong side."
 TOKENS = (
     "what must be true for it to RUN AT ALL",
     "the authority wins",
-    "requirements attach to what you build, not to what survives",
+    "The region a step CONSUMES is what that step ACTS ON",
+    "Absence from the final product is never evidence",
     "Apply the rule to EVERY item it covers",
 )
 
@@ -77,13 +79,12 @@ def test_clause_sits_inside_the_process_derivation_rule():
 
 
 def test_authority_wins_comes_before_the_consumed_region_rule():
-    """Order carries the meaning: the tie-break first, then why the part a later
-    step consumes cannot be reasoned away."""
-    assert S.index("the authority wins") < S.index(
-        "requirements attach to what you build, not to what survives")
-    assert S.index("requirements attach to what you build, not to what survives") < S.index(
-        "Apply the rule to EVERY item it covers"
-    )
+    """Order carries the meaning: the tie-break first, then why the part a step
+    touches cannot be reasoned away because it does not reach the product."""
+    i_auth = S.index("the authority wins")
+    i_region = S.index("The region a step CONSUMES is what that step ACTS ON")
+    i_every = S.index("Apply the rule to EVERY item it covers")
+    assert i_auth < i_region < i_every
 
 
 def test_ablation_reddens_every_token():
