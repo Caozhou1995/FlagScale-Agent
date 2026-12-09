@@ -49,12 +49,16 @@ def test_the_four_claims_of_the_ruling_are_present():
     assert "A posterior is a line you READ and can point at" in FLAT
     # 3. a posterior outranks a prior
     assert "A POSTERIOR OUTRANKS IT" in FLAT
-    # 4. no posterior => the prior is unusable; ship strictest, labelled.
-    #    The prompt carries this as two clauses (usable / labelled); assert
-    #    both rather than one memorised sentence, so a paraphrase does not
-    #    read as a dropped requirement.
+    # 4. no posterior => the prior is unusable; GO GET ONE, and there is no
+    #    "labelled gap" exit: user ruling forbids 降级/labelled gap/NOT VERIFIED
+    #    /UNCONSULTED wording in prompt+guards, because an agent rewrites a
+    #    decided element as a "labelled gap" and ships without it (T1 = 0).
+    #    Assert the live clause AND the absence of the banned exit, so this
+    #    test goes RED if the escape hatch is reintroduced.
     assert "With no posterior the prior is unusable" in FLAT
-    assert "until you have it you are not ready to decide" in FLAT
+    assert "go get one" in FLAT
+    for banned in ("labelled UNCONSULTED", "NOT VERIFIED", "labelled gap"):
+        assert banned not in FLAT, banned
     # 5. the self-deception guard: your OWN earlier reasoning is a prior, so
     #    re-reading it is not verification. It now lives in the
     #    PriorPosterior injection (delivered every 5 calls), not the prompt;
