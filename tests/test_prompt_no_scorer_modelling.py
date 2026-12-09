@@ -51,7 +51,7 @@ def test_before_you_ship_derives_checks_from_the_requirement():
     i, j = FLAT.find(head), FLAT.find(tail)
     assert i != -1 and j > i, "BEFORE YOU SHIP section missing"
     body = FLAT[i:j]
-    assert "For each stated requirement write an assertion that can turn red" in body
+    assert "For each requirement — task-stated AND the standard's sub-requirements (E1) — write an assertion that can turn red" in body
     assert "at the strictest reading the requirement itself supports" in body
     assert "never a tolerance you chose yourself" in body
 
