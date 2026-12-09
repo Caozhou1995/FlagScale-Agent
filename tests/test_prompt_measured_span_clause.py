@@ -16,19 +16,20 @@ FLAT = re.sub(r"\s+", " ", PROMPT)
 
 
 def test_measured_span_clause_present():
-    assert "the span that matters is the MATCHED region" in FLAT
-    assert "not the one you meant to write" in FLAT
+    assert "The span that matters is the one the MATERIAL forms" in FLAT
+    assert "never the one you meant to write" in FLAT
 
 
 def test_measured_span_clause_states_the_mechanism():
     # The mechanism, not just the label: why the span differs.
     assert "auto-extends over adjacent identical context" in FLAT
-    assert "silently grow" in FLAT
+    # Why the span differs: the input decides participation, not the designer.
+    assert "what pairs or parses is decided by the input" in FLAT
 
 
 def test_measured_span_clause_states_the_failure_mode():
     # The load-bearing sentence: a self-check can stay green while wrong.
-    assert "your own check still reads green" in FLAT
+    assert "your own check reads green while the comparison reads longer" in FLAT
 
 
 def test_measured_span_clause_states_the_repair():

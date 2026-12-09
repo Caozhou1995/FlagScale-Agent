@@ -368,8 +368,8 @@ def test_c22_positive_check_needs_grader_wide_sample(text: str) -> None:
     byte diff caught this once, so the gap was sample width, not detection.
     """
     low = text.lower()
-    assert "on a sample as wide as the one the requirement covers" in low
-    assert "same gap as no positive check at all" in low
+    assert "on a sample as wide as the requirement covers" in low
+    assert "same gap as none" in low
 
 
 def test_c23_negative_completeness_names_the_unswept(text: str) -> None:
