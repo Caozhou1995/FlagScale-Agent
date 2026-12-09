@@ -34,20 +34,20 @@ def test_names_the_parameter_and_the_collapse():
 def test_names_the_unsatisfiable_case_fallback():
     # When the parameter is NOT ours: cover both readings, not just the
     # intended one.
-    assert "Where that parameter is not yours to choose" in FLAT
+    assert "Where that parameter is not yours" in FLAT
     assert "compute the quantity under BOTH spans" in FLAT
-    assert "not only the one you meant" in FLAT
+    assert "not the one you meant" in FLAT
 
 
 def test_requires_a_test_of_the_collapse():
     # A claim of collapse that was never exercised is the failure mode.
-    assert "test the collapse on one real instance" in FLAT
+    assert "Test the collapse on a real instance" in FLAT
     assert "another parameter is in control" in FLAT
 
 
 def test_extends_the_measured_span_clause_it_depends_on():
     """It must follow the diagnosis it operationalises, in the same paragraph."""
-    i = FLAT.find("Compute the measurement on that matched span")
+    i = FLAT.find("Compute it on that matched span")
     j = FLAT.find("Span ambiguity is cheaper to remove than to satisfy")
     assert i != -1 and j != -1
     assert 0 < j - i < 400, "must attach to the span clause, not float elsewhere"

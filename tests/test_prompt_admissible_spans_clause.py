@@ -59,17 +59,17 @@ def test_states_the_span_is_not_the_solver_to_choose():
     c = _clause()
     # The span comes from the material's own definition, not from what the
     # solver meant to write.
-    assert "never the one you meant to write" in c
-    assert "what pairs or parses is decided by the input, not by the label you gave it" in c
+    assert "not the one you meant to write" in c
+    assert "what pairs or parses is decided by the material at the junction" in c
     # And when it is not the solver's to pick, both readings are carried.
-    assert "not yours to choose" in c
+    assert "not yours" in c
     assert "compute the quantity under BOTH spans" in c
 
 
 def test_names_the_silent_green_failure():
     """The specific failure mode: a self-check on the wrong span reads green."""
     c = _clause()
-    assert "your own check reads green while the comparison reads longer" in c
+    assert "your check reads green while the comparison reads longer" in c
 
 
 def test_demands_every_admissible_span():

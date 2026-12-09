@@ -19,7 +19,7 @@ FLAT = re.sub(r"\s+", " ", PROMPT)
 
 
 def _slice() -> str:
-    start = FLAT.find("Where that parameter is not yours to choose")
+    start = FLAT.find("Where that parameter is not yours")
     end = FLAT.find("(b2) A REJECTED READING")
     assert start != -1 and end != -1 and start < end
     return FLAT[start:end]
@@ -28,7 +28,7 @@ def _slice() -> str:
 def test_disagreement_is_a_defect_not_a_slip():
     """The ruling: a disagreement between the two spans indicts the artifact."""
     s = _slice()
-    assert "When they disagree, treat it as a REAL defect" in s
+    assert "When they disagree it is a REAL defect" in s
 
 
 def test_reclassifying_the_failing_reading_is_forbidden():
@@ -50,7 +50,7 @@ def test_clause_attaches_to_the_both_spans_sentence_it_qualifies():
     """It must sit exactly where the both-span instruction is given, not float
     elsewhere in the prompt."""
     i = FLAT.find("compute the quantity under BOTH spans")
-    j = FLAT.find("When they disagree, treat it as a REAL defect")
+    j = FLAT.find("When they disagree it is a REAL defect")
     assert i != -1 and j != -1
     assert 0 < j - i < 340, "the adjudication must follow the both-span instruction"
 

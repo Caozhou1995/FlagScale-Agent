@@ -29,7 +29,7 @@ def test_it_requires_clearing_the_bound_under_both():
 def test_it_attaches_to_the_both_span_instruction():
     """It must sit with the instruction it qualifies, not float elsewhere."""
     i = FLAT.find("compute the quantity under BOTH spans")
-    j = FLAT.find("When they disagree, treat it as a REAL defect")
+    j = FLAT.find("When they disagree it is a REAL defect")
     assert i != -1 and j != -1
     assert 0 < j - i < 340, "the recompute rule must follow the both-span instruction"
 

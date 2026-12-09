@@ -83,7 +83,7 @@ def test_quantity_is_a_family_not_two_readings():
     s = " ".join(SYSTEM_PROMPT_STATIC[start:end].split())
     assert "axes multiply" in s
     assert "Never anchor on a counted number of variants" in s
-    assert "enumerate the ones you can name" in s
+    assert "enumerate those you can name" in s
 
 
 def test_candidates_killed_by_object_fact():

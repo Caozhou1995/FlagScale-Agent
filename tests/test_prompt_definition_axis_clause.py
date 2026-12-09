@@ -58,20 +58,20 @@ def test_consumer_fixes_the_span_so_sweep_it():
 def test_reading_set_built_from_self_picked_offsets_is_incomplete():
     """The wrong-family verdict: a reading set you built from your own choices
     cannot cover the deciding construction."""
-    assert "A reading set built from offsets you picked is incomplete by construction" in FLAT
+    assert "A reading set built from offsets you picked is incomplete" in FLAT
 
 
 def test_axes_multiply_and_are_enumerated():
     """The definition axis is one of several independent axes; enumerate, do
     not anchor on a counted number."""
-    assert "An axis is a choice no fact settled, and axes multiply" in FLAT
+    assert "An axis is a choice no fact settled; axes multiply" in FLAT
     assert "Never anchor on a counted number of variants" in FLAT
 
 
 def test_do_not_trust_the_agreement_of_unchecked_rows():
     """Every row of the sweep agreeing is not evidence: the untried members
     must be checked before the agreement is trusted (the invisible miss)."""
-    assert "check the untried ones before trusting agreement" in FLAT
+    assert "check the untried before trusting agreement" in FLAT
 
 
 def test_unseen_gate_axes_are_swept():
