@@ -19,8 +19,11 @@ FLAT = re.sub(r"\s+", " ", PROMPT)
 
 
 def test_construction_is_named_alongside_the_boundary():
-    assert "each column's boundary must be fixed by a datum you read" in FLAT.lower()
-    assert ", and so must its construction" in FLAT
+    low = FLAT.lower()
+    # 2026-12-10: boundary and construction are named in one clause, so that a
+    # compressed rewrite cannot keep the boundary and silently drop the
+    # construction half.
+    assert "each column's boundary and its construction must be fixed by a datum you read" in low
 
 
 def test_names_the_specific_failure_mode():

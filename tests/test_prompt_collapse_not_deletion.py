@@ -15,7 +15,9 @@ def test_collapse_never_licenses_deletion():
 
 
 def test_collapse_boundary_sits_with_collapse_rule():
-    i = FLAT.index("the readings collapse")
+    # 2026-12-10: the "pick a boundary so the readings collapse" escape was removed;
+    # the attachment anchor is now the disagreement ruling that precedes it.
+    i = FLAT.index("Disagreement on a real instance")
     j = FLAT.index("never licenses DELETING")
     assert 0 < j - i < 800, (i, j)
 

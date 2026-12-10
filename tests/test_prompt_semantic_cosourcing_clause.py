@@ -87,7 +87,7 @@ def test_quantity_is_a_family_not_two_readings():
     s = " ".join(SYSTEM_PROMPT_STATIC[start:end].split())
     assert "axes multiply" in s
     assert "Never anchor on a counted number of variants" in s
-    assert "enumerate the ones the material pairs and the tool's own definition admit" in s
+    assert "enumerate the ones the material pairs and the tool's definition admit" in s
 
 
 def test_candidates_killed_by_object_fact():
@@ -123,7 +123,7 @@ def test_satisfy_rule_is_not_pair_scoped():
     assert "ADMITS TWO READINGS, SATISFY BOTH" not in s
     assert "when none dominates, cover the top-2" in s
     assert "switch defaulted to the dominant reading" in s
-    assert "Record the bet in the notes; a note settles nothing — only a quoted rule or an observed byte drops an item" in s
+    assert "A note settles nothing: only a quoted rule or an observed byte drops an item" in s
 
 
 def test_no_task_identifiers_leak():

@@ -142,7 +142,7 @@ def test_static_conditions_coverage_on_direction_of_loss():
     assert "cover both when extra output is ignored" in FLAT
     assert ("when extras are penalized, switch defaulted to the "
             "dominant reading") in FLAT
-    assert "record the bet in the notes; a note settles nothing — only a quoted rule or an observed byte drops an item" in FLAT
+    assert "a note settles nothing: only a quoted rule or an observed byte drops an item" in FLAT
     # DELETED 2026-11-03 (capability gone as a separate sentence): the assert on
     # "first determine which direction the comparison penalizes" -- grep over
     # SYSTEM_PROMPT_STATIC returns 0 hits and no sentence states that
@@ -159,7 +159,7 @@ def test_static_anchors_the_ledger_to_principle_4():
     prompt, and its outcome is recorded as a bet" -- is unchanged.
     """
     assert "resolve it by section 5's underdetermined choices rule" in FLAT
-    assert "record the bet in the notes; a note settles nothing — only a quoted rule or an observed byte drops an item" in FLAT
+    assert "a note settles nothing: only a quoted rule or an observed byte drops an item" in FLAT
 
 
 def test_dominance_penalty_must_be_stated_or_observed():

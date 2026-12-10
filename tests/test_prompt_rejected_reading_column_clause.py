@@ -78,13 +78,13 @@ def test_rejected_construction_must_be_a_computed_column():
     """The repaired behaviour: one table, one column per construction."""
     body = _clause()
     assert "a column per construction" in body
-    assert "each cell a computed value" in body
+    assert "each cell computed" in body
 
 
 def test_choice_rule_is_select_a_row_clearing_every_column():
     """The selection rule is intersection-first, not preference-first."""
     body = _clause()
-    assert "take only rows clearing the bound in EVERY column" in body
+    assert "take only rows clearing EVERY column's bound" in body
 
 
 def test_one_line_dismissal_is_named_as_the_drop_point():

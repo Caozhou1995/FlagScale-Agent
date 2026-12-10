@@ -49,7 +49,7 @@ def _clause() -> str:
 
 def test_omission_needs_a_verbatim_quote():
     body = _clause()
-    assert "STICKY" in body, "the durability half of the rule is missing"
+    assert "Once you call something required" in body, "the durability half of the rule is missing"
     assert "only a VERBATIM QUOTE forbidding it drops it" in body, (
         "omission must be gated on a quote, not on a category word"
     )
@@ -88,7 +88,7 @@ def test_prior_rules_still_present():
     # positive controls: this clause must ADD to, never trade away, the others
     for s in (
         "no clause cancels another",
-        "a bet on unread bytes",
+        "a bet on bytes you did not read",
         "your own note cannot",
         "INCLUDED is strictest",
         "satisfy TOGETHER",

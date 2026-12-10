@@ -50,7 +50,7 @@ def test_clause_names_the_failure_class_as_shared_origin(clause):
 def test_clause_states_the_premise_cascade(clause):
     # why more checking cannot fix it: a wrong premise corrupts everything downstream
     assert "where a wrong premise is cheapest to fix and hardest to see" in clause
-    assert "load-bearing premise you could not test is an open clause you must still close" in clause
+    assert "a premise you could not test is closed only by the strictest reading in the bytes" in clause
 
 
 def test_clause_carries_all_three_mechanical_moves(clause):

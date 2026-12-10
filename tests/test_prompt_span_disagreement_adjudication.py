@@ -19,7 +19,7 @@ FLAT = re.sub(r"\s+", " ", PROMPT)
 
 
 def _slice() -> str:
-    start = FLAT.find("Where that parameter is not yours")
+    start = FLAT.find("where the material leaves it open, never settle on the convenient end")
     end = FLAT.find("(b2) A REJECTED READING")
     assert start != -1 and end != -1 and start < end
     return FLAT[start:end]
@@ -49,7 +49,7 @@ def test_the_failing_reading_is_the_consumers_number():
 def test_clause_attaches_to_the_both_spans_sentence_it_qualifies():
     """It must sit exactly where the both-span instruction is given, not float
     elsewhere in the prompt."""
-    i = FLAT.find("compute the quantity under BOTH spans")
+    i = FLAT.find("compute under BOTH spans")
     j = FLAT.find("When they disagree it is a REAL defect")
     assert i != -1 and j != -1
     assert 0 < j - i < 340, "the adjudication must follow the both-span instruction"

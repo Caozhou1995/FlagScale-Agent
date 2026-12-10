@@ -23,12 +23,12 @@ def test_recomputation_by_another_construction_is_named():
 
 def test_it_requires_clearing_the_bound_under_both():
     """Naming the risk is not enough: it must demand the bound hold under both."""
-    assert "clear the bound under both, not just the one you meant" in FLAT
+    assert "clear the bound under both" in FLAT
 
 
 def test_it_attaches_to_the_both_span_instruction():
     """It must sit with the instruction it qualifies, not float elsewhere."""
-    i = FLAT.find("compute the quantity under BOTH spans")
+    i = FLAT.find("compute under BOTH spans")
     j = FLAT.find("When they disagree it is a REAL defect")
     assert i != -1 and j != -1
     assert 0 < j - i < 340, "the recompute rule must follow the both-span instruction"

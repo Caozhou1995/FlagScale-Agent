@@ -27,7 +27,7 @@ def test_column_boundary_must_be_read_not_chosen():
     assert "a datum you READ and can cite" in s, (
         "the (b2) column-provenance clause is missing"
     )
-    assert "each column's boundary must be fixed by a datum you read" in s.lower()
+    assert "each column's boundary and its construction must be fixed by a datum you read" in s.lower()
 
 
 def test_clause_sits_inside_b2_not_floating():

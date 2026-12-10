@@ -62,8 +62,25 @@ def test_states_the_span_is_not_the_solver_to_choose():
     assert "not the one you meant to write" in c
     assert "what pairs or parses is decided by the material at the junction" in c
     # And when it is not the solver's to pick, both readings are carried.
-    assert "not yours" in c
-    assert "compute the quantity under BOTH spans" in c
+    assert "where the material leaves it open, never settle on the convenient end" in c
+    assert "compute under BOTH spans" in c
+
+
+def test_a_label_is_not_the_taking_part_set():
+    """The name a statement puts on a segment marks where it was placed, not
+    what participates in the process (the 2026-12-10 loss: the region the task
+    calls the annealing region is only the region the designer put there)."""
+    c = _clause()
+    assert "never by the name you or the statement gave it" in c
+    assert "a label marks where a part was placed, not what takes part" in c
+
+
+def test_parse_back_is_not_a_measured_boundary():
+    """Reading the artifact back does not turn your own slice into the
+    material's span; that conflation is the other half of the same loss."""
+    c = _clause()
+    assert "Reading the region back from bytes does not settle it" in c
+    assert "a slice at your own offset is still your offset" in c
 
 
 def test_names_the_silent_green_failure():

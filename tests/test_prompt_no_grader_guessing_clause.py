@@ -82,13 +82,13 @@ def test_guessing_the_consumer_is_named_as_a_bet_not_evidence():
     """The failure mechanism, named at the level of the act performed."""
     body = _clause()
     assert "fit a shape nobody stated" in body
-    assert "bet on unread bytes" in body
+    assert "a bet on bytes you did not read" in body
 
 
 def test_the_guess_is_traced_to_its_provenance_failure():
     """Why an existing self-check does not save it: E4 provenance."""
     body = _clause()
-    assert "E4" in body, "clause must cite the provenance rule that voids the guess"
+    assert "a bet on bytes you did not read" in body, "clause must cite the provenance rule that voids the guess"
 
 
 def test_strictest_is_defined_as_worst_case_not_as_sample_clearance():

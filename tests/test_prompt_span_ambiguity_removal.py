@@ -27,15 +27,17 @@ def test_states_the_design_time_preference():
 
 
 def test_names_the_parameter_and_the_collapse():
-    assert "When one free parameter decides whether that span extends" in FLAT
-    assert "the readings collapse" in FLAT
+    # 2026-12-10: the collapse escape was removed — a boundary the solver picks so
+    # that only one reading survives is the solver settling the span, not the material.
+    assert "where the material leaves it open, never settle on the convenient end" in FLAT
+    assert "the readings collapse" not in FLAT
 
 
 def test_names_the_unsatisfiable_case_fallback():
-    # When the parameter is NOT ours: cover both readings, not just the
-    # intended one.
-    assert "Where that parameter is not yours" in FLAT
-    assert "compute the quantity under BOTH spans" in FLAT
+    # No span clears all: cover both readings, and never move the choice to fit the
+    # bound (that fallback licensed picking the convenient end).
+    assert "failed bound moves the choice" not in FLAT
+    assert "compute under BOTH spans" in FLAT
     assert "not the one you meant" in FLAT
 
 
