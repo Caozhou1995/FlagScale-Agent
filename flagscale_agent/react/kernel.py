@@ -98,6 +98,11 @@ class KernelResult:
     iterations: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    # Calls whose token accounting never arrived (interrupted stream, or a
+    # provider that yielded 'done' before its usage chunk). They are NOT free
+    # calls: counting them keeps the turn/session totals from silently
+    # understating what was spent.
+    usage_unknown_calls: int = 0
     elapsed: float = 0.0
     interrupted: bool = False
     stop_reason: str = ""
@@ -618,19 +623,38 @@ class AgentKernel:
                     break
 
                 elapsed = time.time() - getattr(self, "_t0", time.time())
+                # A stream that broke and could not be retried into a clean
+                # finish comes back flagged by _call_llm_stream. The provider
+                # sends its usage chunk in the TAIL of a COMPLETED stream
+                # (openai_provider.py:219, anthropic_provider.py:1059), so such
+                # a call carries NO usage at all — and "no usage" must not be
+                # printed or accumulated as a measured zero. That coercion is
+                # what produced the row this fix exists for:
+                #   [04:09:57] | ✓ | 136.3s | ↑0 | ↓0
+                _trunc = bool(response.get("truncated")) if isinstance(response, dict) else False
+                usage_known = bool(usage)
                 in_tok = usage.get("input_tokens") or 0
                 out_tok = usage.get("output_tokens") or 0
                 cache_read = usage.get("cache_read_input_tokens") or 0
                 cache_create = usage.get("cache_creation_input_tokens") or 0
                 total_in_tok = in_tok + cache_read + cache_create
-                result.input_tokens += total_in_tok
-                result.output_tokens += out_tok
-                if total_in_tok:
-                    d.history.report_actual_tokens(total_in_tok)
+                if usage_known:
+                    result.input_tokens += total_in_tok
+                    result.output_tokens += out_tok
+                    if total_in_tok:
+                        d.history.report_actual_tokens(total_in_tok)
+                else:
+                    # Count the event, so the turn summary can say how many calls
+                    # have unknown usage instead of pretending they were free.
+                    result.usage_unknown_calls += 1
 
-                d.display.llm_done(elapsed, total_in_tok, out_tok,
-                                   cache_read_tokens=cache_read or None,
-                                   cache_creation_tokens=cache_create or None)
+                d.display.llm_done(elapsed,
+                                   total_in_tok if usage_known else None,
+                                   out_tok if usage_known else None,
+                                   cache_read_tokens=(cache_read or None) if usage_known else None,
+                                   cache_creation_tokens=(cache_create or None) if usage_known else None,
+                                   interrupted=_trunc,
+                                   usage_known=usage_known)
 
                 if self._interrupted:
                     break

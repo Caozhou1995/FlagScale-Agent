@@ -625,9 +625,30 @@ def thinking_clear():
 # ── LLM done ────────────────────────────────────────────────────────────
 
 def llm_done(elapsed, input_tokens=None, output_tokens=None,
-             cache_read_tokens=None, cache_creation_tokens=None):
+             cache_read_tokens=None, cache_creation_tokens=None,
+             interrupted=False, usage_known=True):
+    """Print the end-of-call row.
+
+    ``interrupted`` marks a call whose stream broke and could not be retried
+    into a clean finish; ``usage_known=False`` marks a call whose token
+    accounting never arrived. Both are HONESTY flags, not decoration: the
+    provider reports usage in the tail chunk of a COMPLETED stream only
+    (openai_provider.py:219, anthropic_provider.py:1059), so an interrupted
+    stream yields no usage at all. Printing that as "↑0 | ↓0" — which is what
+    the row used to do, since a missing usage dict was coerced to 0 — tells the
+    reader the step was free and healthy when the truth is "unknown" and
+    "incomplete".
+    """
     ts = time.strftime("%H:%M:%S")
-    parts = [f"[{ts}]", green("✓"), f"{elapsed:.1f}s"]
+    mark = yellow("⚠") if interrupted else green("✓")
+    parts = [f"[{ts}]", mark, f"{elapsed:.1f}s"]
+    if not usage_known:
+        # Unknown is not zero: report it as unknown and say so, in the row.
+        parts.append("↑?")
+        parts.append("↓?")
+        parts.append(yellow("usage unknown" if not interrupted else "interrupted"))
+        _print(dim(" | ".join(parts)))
+        return
     if input_tokens is not None:
         token_str = f"↑{_fmt_tokens(input_tokens)}"
         # Show cache breakdown when caching is active
@@ -641,6 +662,8 @@ def llm_done(elapsed, input_tokens=None, output_tokens=None,
         parts.append(token_str)
     if output_tokens is not None:
         parts.append(f"↓{_fmt_tokens(output_tokens)}")
+    if interrupted:
+        parts.append(yellow("stream interrupted"))
     _print(dim(" | ".join(parts)))
 
 
@@ -936,13 +959,24 @@ def guard_escalate(message):
 
 
 def turn_summary(turn_num, elapsed, input_tokens, output_tokens,
-                 session_input_tokens=None, session_output_tokens=None):
+                 session_input_tokens=None, session_output_tokens=None,
+                 usage_unknown_calls=0):
     _stop_all_spinners()
     _print()
-    parts = [f"Turn {turn_num}", f"{elapsed:.1f}s",
-             f"↑{_fmt_tokens(input_tokens)} ↓{_fmt_tokens(output_tokens)}"]
+    parts = [f"Turn {turn_num}", f"{elapsed:.1f}s"]
+    if usage_unknown_calls:
+        # The totals below are a LOWER BOUND, not the bill: calls whose stream
+        # broke before the provider's tail usage chunk contributed nothing to
+        # them. Saying so is the difference between an estimate and a lie.
+        parts.append(yellow("↑? ↓?") + f" ({usage_unknown_calls} call"
+                          f"{'s' if usage_unknown_calls != 1 else ''} unknown)")
+        parts.append(f"≥↑{_fmt_tokens(input_tokens)} ≥↓{_fmt_tokens(output_tokens)}")
+    else:
+        parts.append(f"↑{_fmt_tokens(input_tokens)} ↓{_fmt_tokens(output_tokens)}")
     if session_input_tokens is not None:
-        parts.append(f"Σ↑{_fmt_tokens(session_input_tokens)} ↓{_fmt_tokens(session_output_tokens or 0)}")
+        sym = "≥" if usage_unknown_calls else ""
+        parts.append(f"Σ{sym}↑{_fmt_tokens(session_input_tokens)} "
+                     f"{sym}↓{_fmt_tokens(session_output_tokens or 0)}")
     _print(dim(f"── {' | '.join(parts)} ──"))
     _print()
 

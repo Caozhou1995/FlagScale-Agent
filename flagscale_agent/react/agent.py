@@ -3281,7 +3281,8 @@ class WorkerAgent:
         self._turn_iteration_count = result.iterations
         display.turn_summary(self.turn_count, result.elapsed, result.input_tokens, result.output_tokens,
                              session_input_tokens=self._session_input_tokens,
-                             session_output_tokens=self._session_output_tokens)
+                             session_output_tokens=self._session_output_tokens,
+                             usage_unknown_calls=getattr(result, "usage_unknown_calls", 0))
 
     def _on_kernel_response(self, response: dict):
         """Called by Kernel after LLM response is appended to history."""
@@ -3891,19 +3892,57 @@ class WorkerAgent:
                 if not thinking_cleared:
                     display.thinking_clear()
                     thinking_cleared = True
-                if content_parts or tool_calls:
-                    stream_truncated = True
-                    break
-                # Non-retryable 400 errors (e.g., tool_use/tool_result pairing)
-                # should not be retried - they are permanent request errors.
+                # ── Interrupted mid-stream: RETRY, then report honestly ──
+                # The retry below used to be skipped as soon as ANY content had
+                # arrived (`if content_parts or tool_calls: break`), and the
+                # partial answer was accepted as the step's result. Two
+                # consequences, both visible in the log as the row
+                #   [04:09:57] | ✓ | 136.3s | ↑0 ↓0
+                # (a) an unstable endpoint that drops the connection after the
+                #     first token was never retried, so the turn carried on with
+                #     half an answer; (b) the provider's usage chunk rides the
+                #     TAIL of a COMPLETED stream (openai_provider.py:219,
+                #     anthropic_provider.py:1059), so a broken stream yields no
+                #     usage at all and the row advertised "0 tokens" as if the
+                #     step had been free. Retry it like any other interruption:
+                #     the regenerated answer REPLACES the partial text (history
+                #     never holds both), and the text already printed is
+                #     labelled as abandoned — disclosed, never silently
+                #     duplicated.
                 from flagscale_agent.react.retry import _extract_status
                 _status = _extract_status(e)
                 if _status == 400:
+                    # Non-retryable 400 (e.g. tool_use/tool_result pairing):
+                    # a permanent request error, not a transport hiccup.
                     raise
                 if _stream_attempt < max_stream_retries:
                     wait = 2 ** _stream_attempt
-                    display.warn(f"Stream interrupted, retrying in {wait}s...")
+                    if content_parts or tool_calls:
+                        display.warn(
+                            f"Stream broke mid-answer after "
+                            f"{sum(len(p) for p in content_parts)} chars / "
+                            f"{len(tool_calls)} tool call(s) "
+                            f"({type(e).__name__}: {e}) — retrying in {wait}s. "
+                            "The partial output above is ABANDONED and will be "
+                            "regenerated; none of it is kept.")
+                        # Reset the per-attempt accumulators, so the retry's
+                        # output is the ONLY content returned. Without this the
+                        # half-sentence would be glued onto the regenerated
+                        # answer and land in history as one broken message.
+                        content_parts.clear()
+                        tool_calls.clear()
+                        thinking_text = ""
+                        thinking_signature = ""
+                        streaming_started = False
+                        streaming_trailing_newlines = 0
+                        sentinel_stripper = display.SentinelStripper()
+                    else:
+                        display.warn(f"Stream interrupted, retrying in {wait}s...")
                     time.sleep(wait)
+                    # A fresh stream is a fresh wall-clock window: carrying the
+                    # dead attempt's elapsed time forward would let the
+                    # in-stream cap abort a healthy retry.
+                    _stream_t0 = time.time()
                     # Rebuild with the SAME call shape. Dropping force_tool here
                     # silently removed the channel constraint on every retried
                     # stream -- the same failure family as the 2-arg lambda in
@@ -3928,9 +3967,21 @@ class WorkerAgent:
                             max_retries=3,
                         )
                     continue
+                # Retries exhausted. Keep whatever arrived (dropping a real
+                # partial answer would throw away work the user already paid
+                # for), but flag the response as truncated so the caller
+                # reports the step as INTERRUPTED — usage unknown — instead of
+                # a green ✓ with the fabricated "↑0 ↓0" this fix exists for.
+                if content_parts or tool_calls:
+                    display.warn(
+                        f"Stream still failing after {max_stream_retries + 1} "
+                        f"attempts ({type(e).__name__}: {e}) — giving up; the "
+                        "partial answer above is being used and the step is "
+                        "reported as interrupted.")
+                    stream_truncated = True
+                    break
                 raise
 
-        # Flush any residual held-back text (a partial that never completed into
         # a sentinel, e.g. from a truncated stream) — it is genuine text.
         residual = sentinel_stripper.flush()
         if residual:
