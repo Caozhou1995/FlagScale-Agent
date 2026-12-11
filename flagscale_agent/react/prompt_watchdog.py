@@ -114,6 +114,124 @@ def force_raw_mode(fd=0):
         return False
 
 
+# ── the fifth wedge class: an *invisible* input backlog ──────────────────────
+#
+# Reproduced live on 2026-12-10 (pane ``caozhou``, pid 3320081, /dev/pts/7).
+# Symptom: the prompt is up, the process is idle in ``ep_poll``, its selector
+# really does poll fd0 (``fdinfo`` shows ``tfd: 0 events: 0x19``), the tty is
+# raw (ICANON/ECHO/ISIG off, VMIN=1) — and a keystroke does nothing at all.
+#
+# Measured with ``strace -f -e read,epoll_wait -p <pid>`` while injecting bytes
+# through ``tmux send-keys -l``:
+#
+#   * 1 byte, 8 bytes, even a paste -> ``read(0, …)`` NEVER happens, and
+#     ``epoll_wait`` returns 0 forever. The kernel never marks fd0 readable.
+#   * 500 bytes  -> ``read(0, "WWW…", 1024) = 274`` (short read!), pane repaints.
+#   * 3x1200 bytes -> ``= 922 / 911 / 979``, each partial, each painted.
+#
+# So bytes ARE reaching the line discipline, but small deliveries never become
+# "readable" and never wake the reader. Every detector in this module is blind
+# to it by construction: ``select`` sees nothing (nothing is *reported*
+# readable), prompt_toolkit's userspace queues are empty (nothing was read),
+# the tty is raw (not cooked), and no foreign process holds the fd. That is why
+# 7820 heartbeat lines over two days recorded zero events while the user could
+# not type: the watchdog was healthy and the prompt was dead.
+#
+# Control experiment that cleared tmux: a fresh pane running a raw reader
+# received the *same* ``send-keys`` 8-byte payload in one ``read`` immediately.
+# Killing the residual-state hypotheses one by one: ``tcflush(TCIFLUSH)`` did
+# nothing (not an uncommitted canonical backlog); ``TIOCGETD`` was 0 / N_TTY
+# (not a packet-mode or foreign ldisc); SIGWINCH did nothing.
+#
+# The repair that DID work, verified by the only test that can turn red — a
+# single injected byte read back out of the prompt:
+#
+#   set the line discipline to n_null, then back to N_TTY  -> a 1-byte write
+#   is readable immediately again.
+#
+# Closing and reopening N_TTY discards the ldisc's internal state (read/write
+# head pointers, ``receive_room``, throttle flags, the read_wait wakeup), which
+# is exactly the state that had gone wrong. It is a state reset, not a signal,
+# so it keeps the session, the process and the conversation alive.
+#
+# Honest limits, so nobody mistakes this for a detector: a process CANNOT know
+# its user typed, so this wedge is undetectable from inside — the only ground
+# truth would be injecting bytes into our own input, which pollutes the user's
+# line. What can be done is (a) repair it preventively at a moment when nothing
+# can be lost (idle prompt, empty queues, see ``ldisc_idle``) and (b) leave a
+# record. During the ~50 us window where the ldisc is detached a keystroke that
+# happens to land exactly there is dropped; at one reset per idle period that
+# exposure is a few milliseconds per day, against an outage measured in hours.
+
+N_NULL_FALLBACK = 27
+
+
+def _n_null_disc(default=N_NULL_FALLBACK):
+    """Return the kernel's ``n_null`` line-discipline number.
+
+    Read from ``/proc/tty/ldiscs`` rather than hard-coded, so a kernel that
+    numbers it differently still gets a real reset; 27 is the Linux default and
+    the fallback when the file is unreadable.
+    """
+    try:
+        with open("/proc/tty/ldiscs", "r") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) == 2 and parts[0] == "n_null":
+                    return int(parts[1])
+    except Exception:
+        pass
+    return default
+
+
+def ldisc(fd=0):
+    """Return ``fd``'s line-discipline number (0 = N_TTY), or ``None``."""
+    try:
+        import fcntl
+        import struct
+        import termios
+
+        if not os.isatty(fd):
+            return None
+        buf = fcntl.ioctl(fd, termios.TIOCGETD, struct.pack("i", 0))
+        return struct.unpack("i", buf)[0]
+    except Exception:
+        return None
+
+
+def reset_line_discipline(fd=0):
+    """Re-initialise ``fd``'s line discipline: N_TTY -> n_null -> N_TTY.
+
+    This is the repair for the invisible-backlog wedge documented above: N_TTY
+    keeps per-tty state that, once corrupted, accepts bytes without ever marking
+    the fd readable. Detaching the discipline and re-attaching it throws that
+    state away; the prompt's own reader then sees new keystrokes again.
+
+    Returns ``True`` only when a read-back confirms N_TTY is reinstalled.
+    ``finally`` guarantees the tty is put back even if the detach half fails —
+    leaving a live prompt on ``n_null`` would discard its output, which is worse
+    than the wedge being repaired.
+    """
+    try:
+        import fcntl
+        import struct
+        import termios
+
+        if not os.isatty(fd):
+            return False
+
+        def _set(num):
+            fcntl.ioctl(fd, termios.TIOCSETD, struct.pack("i", num))
+
+        try:
+            _set(_n_null_disc())
+        finally:
+            _set(0)
+        return ldisc(fd) == 0
+    except Exception:
+        return False
+
+
 class PromptWatchdog:
     """Detects an interactive prompt whose input loop has stopped consuming
     keystrokes, and escalates (SIGWINCH -> SIGINT) to unstick it."""
@@ -132,6 +250,9 @@ class PromptWatchdog:
         submit_probe=None,
         submit_threshold=45.0,
         raw_grace=5.0,
+        ldisc_probe=None,
+        on_ldisc_reset=None,
+        ldisc_idle=1800.0,
         trace=None,
         trace_interval=30.0,
         interval=2.0,
@@ -151,6 +272,9 @@ class PromptWatchdog:
         self._tty_mode_probe = tty_mode_probe
         self._on_cooked_tty = on_cooked_tty
         self._raw_grace = raw_grace
+        self._ldisc_probe = ldisc_probe
+        self._on_ldisc_reset = on_ldisc_reset
+        self._ldisc_idle = ldisc_idle
         self._submit_probe = submit_probe
         self._submit_threshold = submit_threshold
         self._trace = trace
@@ -173,6 +297,8 @@ class PromptWatchdog:
         self._fired_submit = False
         self._cooked_since = None
         self._fired_raw = False
+        self._idle_since = None
+        self._ldisc_at = None
         self._last_trace = None
         self._thread = None
 
@@ -293,6 +419,21 @@ class PromptWatchdog:
         except Exception:
             return None
 
+    def _ldisc(self):
+        """Return the tty's line-discipline number, or ``None`` when unknown.
+
+        Purely observational: this feeds the heartbeat trace so the next
+        incident can state what the discipline was *before* anyone touched it.
+        ``None`` means "not measurable here" — absent probe or failed probe —
+        so a broken probe can never trip the watchdog.
+        """
+        if self._ldisc_probe is None:
+            return None
+        try:
+            return self._ldisc_probe()
+        except Exception:
+            return None
+
     def _heartbeat(self, now):
         """Periodically record that the watchdog is alive and what it sees.
 
@@ -309,11 +450,16 @@ class PromptWatchdog:
         self._last_trace = now
         try:
             # Trace only — a heartbeat must never paint on the live prompt.
+            # ``ldisc`` is recorded because the invisible-backlog wedge leaves no
+            # other trace: a future incident can then say whether the tty was
+            # still on N_TTY (expected) when input stopped being reported.
             self._trace(
                 "prompt watchdog: alive at prompt "
                 f"(input_pending={self._input_pending()}, "
                 f"submit_in_flight={self._submit_stuck_seconds():.1f}s, "
-                f"tty={self._tty_mode()})"
+                f"tty={self._tty_mode()}"
+                + (f", ldisc={self._ldisc()}" if self._ldisc_probe is not None else "")
+                + ")"
             )
         except Exception:
             pass
@@ -328,6 +474,10 @@ class PromptWatchdog:
         # Only act while we believe a prompt is showing.
         if not self._is_at_prompt():
             self._reset()
+            # A turn in flight is not "idle at the prompt": restart the slow
+            # idle clock so the line-discipline reset below cannot fire the
+            # instant a long turn returns.
+            self._idle_since = None
             return None
 
         now = self._monotonic()
@@ -374,6 +524,7 @@ class PromptWatchdog:
         # died. Checked before the input signals because those read empty here.
         stuck = self._submit_stuck_seconds()
         if stuck >= self._submit_threshold:
+            self._idle_since = None
             if not self._fired_submit:
                 self._fired_submit = True
                 self._emit(
@@ -465,7 +616,11 @@ class PromptWatchdog:
         if not self._input_pending():
             # Healthy: nothing waiting, or the loop already consumed it.
             self._reset()
-            return None
+            return self._reinit_ldisc_while_idle(now)
+
+        # Input is waiting: the slow idle clock restarts, and the preventive
+        # line-discipline reset below must not fire on top of live keystrokes.
+        self._idle_since = None
 
         if self._pending_since is None:
             self._pending_since = now
@@ -506,6 +661,51 @@ class PromptWatchdog:
 
         return None
 
+    def _reinit_ldisc_while_idle(self, now):
+        """Preventive repair for the *invisible* input backlog (fifth class).
+
+        The wedge documented above ``ldisc()`` cannot be *detected* from inside
+        the process: the kernel simply stops reporting fd0 readable, so every
+        signal in :meth:`tick` legitimately reads "idle". What can be done is to
+        clear the state that goes wrong before it can strand the user, at a
+        moment when nothing can be lost — the prompt is up, no keystroke is
+        queued in the kernel or in prompt_toolkit, and no submit is in flight.
+
+        Cost and risk are bounded by ``ldisc_idle``: the reset detaches the line
+        discipline for a few microseconds, so a keystroke landing exactly in that
+        window would be dropped once per idle period (seconds of exposure per
+        day) against an outage that was measured in hours.
+
+        Returns ``"ldisc_reset"`` when a reset actually ran, else ``None``, so a
+        caller can trace it. Nothing happens unless ``on_ldisc_reset`` is wired
+        — the deliberate default, so every existing caller keeps its behaviour.
+        """
+        if self._on_ldisc_reset is None:
+            return None
+        if self._idle_since is None:
+            self._idle_since = now
+            return None
+        base = self._idle_since
+        if self._ldisc_at is not None and self._ldisc_at > base:
+            base = self._ldisc_at
+        if (now - base) < self._ldisc_idle:
+            return None
+        self._ldisc_at = now
+        healed = False
+        try:
+            healed = bool(self._on_ldisc_reset())
+        except Exception:
+            healed = False
+        self._emit(
+            "prompt watchdog: idle at the prompt for "
+            f"{now - self._idle_since:.0f}s with nothing queued — re-initialised "
+            "the tty line discipline to clear a possible invisible input "
+            "backlog (N_TTY "
+            + ("restored, verified" if healed else "re-entry FAILED verification")
+            + ")"
+        )
+        return "ldisc_reset" if healed else None
+
     def _reset(self):
         self._pending_since = None
         self._nudged_at = None
@@ -531,6 +731,7 @@ class PromptWatchdog:
             and self._pending_probe is None
             and self._tty_reader_probe is None
             and self._tty_mode_probe is None
+            and self._on_ldisc_reset is None
         ) or self._thread is not None:
             return
         self._thread = threading.Thread(

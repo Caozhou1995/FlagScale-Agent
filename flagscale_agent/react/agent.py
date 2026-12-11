@@ -2015,7 +2015,9 @@ class WorkerAgent:
             PromptWatchdog,
             force_raw_mode,
             foreign_tty_readers,
+            ldisc,
             reap_tty_readers,
+            reset_line_discipline,
             tty_mode,
         )
         guard_state = {"at_prompt": False}
@@ -2065,6 +2067,28 @@ class WorkerAgent:
             buf = getattr(inp, "_buffer", None) if inp is not None else None
             return bool(buf)
 
+        def _on_ldisc_reset() -> bool:
+            """Fifth wedge class: the *invisible* N_TTY input backlog.
+
+            Measured on 2026-12-10: bytes written to the pty were accepted but
+            never marked readable, so ``select``/``epoll`` reported idle forever
+            and every check above legitimately saw a healthy prompt. Nothing is
+            lost — the bytes sit in the tty — but nothing wakes the reader
+            either. Detaching and re-attaching the line discipline discards that
+            state in the kernel, which is a repair no signal can perform.
+
+            The ``n_null`` window discards *output*, so one repaint may be lost;
+            ask for one afterwards. A keystroke landing inside the same ~50 us
+            window is dropped, which is why ``ldisc_idle`` only lets this run on
+            a prompt that has been empty for a long time.
+            """
+            ok = reset_line_discipline(0)
+            try:
+                os.kill(os.getpid(), signal.SIGWINCH)
+            except Exception:
+                pass
+            return ok
+
         watchdog = PromptWatchdog(
             is_at_prompt=lambda: guard_state["at_prompt"],
             on_sigint=_on_watchdog_sigint,
@@ -2074,6 +2098,8 @@ class WorkerAgent:
             tty_mode_probe=lambda: tty_mode(0),
             on_cooked_tty=lambda: force_raw_mode(0),
             submit_probe=_submit_probe,
+            ldisc_probe=lambda: ldisc(0),
+            on_ldisc_reset=_on_ldisc_reset,
             trace=_watchdog_trace,
             logger=display.warn,
         )

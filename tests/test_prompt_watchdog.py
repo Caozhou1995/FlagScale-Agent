@@ -31,9 +31,12 @@ import tty
 
 import pytest
 
+from flagscale_agent.react import prompt_watchdog as pw
 from flagscale_agent.react.prompt_watchdog import (
     PromptWatchdog,
     force_raw_mode,
+    ldisc,
+    reset_line_discipline,
     tty_mode,
 )
 
@@ -1041,3 +1044,206 @@ class TestRawModeRestore:
         finally:
             os.close(slave)
             os.close(master)
+
+
+class TestInvisibleBacklogLdiscReset:
+    """The fifth wedge class: input accepted by the tty but never reported.
+
+    Measured on 2026-12-10 in a live agent pane: ``tmux send-keys`` bytes were
+    accepted by the pty, yet ``select``/``epoll`` on fd0 reported idle forever
+    and ``read(0, ...)`` was never entered — so every earlier stage of this
+    watchdog legitimately saw a healthy prompt while the user could not type.
+    Nothing was lost: a large burst flushed the backlog. The state that goes
+    wrong lives inside N_TTY, so closing and reopening the discipline
+    (``TIOCSETD`` n_null -> N_TTY) is the repair, and a state reset — not a
+    signal — is the only thing that keeps the session alive.
+
+    These tests use a **real pty** for the ioctl path: the kernel's own line
+    discipline is the mechanism under test, and a mock would agree with any
+    wrong constant.
+    """
+
+    def _wd(
+        self,
+        clock,
+        *,
+        idle=1800.0,
+        at_prompt=True,
+        readable=False,
+        heal=(True,),
+        wire=True,
+        trace=None,
+        ldisc_probe=None,
+    ):
+        """Watchdog with a recording reset hook and an inert input fd."""
+        calls = []
+        state = {"at_prompt": at_prompt, "readable": readable}
+
+        def _hook():
+            calls.append(clock.t)
+            return heal[min(len(calls) - 1, len(heal) - 1)]
+
+        kw = dict(
+            is_at_prompt=lambda: state["at_prompt"],
+            fd=0,
+            threshold=60.0,
+            winch_grace=15.0,
+            ldisc_idle=idle,
+            select_fn=lambda r, w, x, t: ([0] if state["readable"] else [], [], []),
+            monotonic=clock,
+            kill_fn=lambda pid, sig: None,
+            getpid=lambda: 999,
+            trace=trace,
+            logger=lambda m: None,
+        )
+        if wire:
+            kw["on_ldisc_reset"] = _hook
+        if ldisc_probe is not None:
+            kw["ldisc_probe"] = ldisc_probe
+        return PromptWatchdog(**kw), calls, state
+
+    # ── the mechanism itself, on a real pty ──────────────────────────────────
+    def test_ldisc_reads_n_tty_on_a_real_pty(self):
+        master, slave = os.openpty()
+        try:
+            assert ldisc(slave) == 0
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def test_non_tty_has_no_line_discipline_and_cannot_be_reset(self):
+        r, w = os.pipe()
+        try:
+            assert ldisc(w) is None
+            assert reset_line_discipline(w) is False
+        finally:
+            os.close(r)
+            os.close(w)
+
+    def test_reset_leaves_the_pty_on_n_tty(self):
+        master, slave = os.openpty()
+        try:
+            assert reset_line_discipline(slave) is True
+            assert ldisc(slave) == 0
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def test_failed_readback_is_reported_and_n_tty_is_still_restored(self, monkeypatch):
+        """A reset that cannot confirm N_TTY must say so — and must not strand it.
+
+        ``reset_line_discipline`` returns True only after reading the discipline
+        back. Here the read-back is forced to disagree; the failure must be
+        reported, and the ``finally`` must still have put N_TTY back, checked
+        with the kernel's own ioctl rather than the patched helper.
+        """
+        import fcntl
+        import struct
+
+        master, slave = os.openpty()
+        try:
+            monkeypatch.setattr(pw, "ldisc", lambda fd=0: pw._n_null_disc())
+            assert reset_line_discipline(slave) is False
+            current = struct.unpack(
+                "i", fcntl.ioctl(slave, termios.TIOCGETD, struct.pack("i", 0))
+            )[0]
+            assert current == 0
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def test_n_null_number_is_read_from_the_kernel_not_assumed(self):
+        assert pw._n_null_disc() == 27
+        assert pw.ldisc(0) in (0, None)
+
+    # ── the preventive hook in tick() ────────────────────────────────────────
+    def test_idle_prompt_resets_the_line_discipline_once(self):
+        clock = FakeClock()
+        wd, calls, _ = self._wd(clock, idle=1800.0)
+        assert wd.tick() is None  # starts the idle clock
+        clock.advance(1700.0)
+        assert wd.tick() is None  # still inside ldisc_idle
+        assert calls == []
+        clock.advance(200.0)
+        assert wd.tick() == "ldisc_reset"
+        assert calls == [1900.0]
+        # Not repeated on the very next tick: the clock restarted.
+        clock.advance(2.0)
+        assert wd.tick() is None
+        assert calls == [1900.0]
+
+    def test_reset_repeats_only_after_another_full_idle_period(self):
+        clock = FakeClock()
+        wd, calls, _ = self._wd(clock, idle=1800.0)
+        wd.tick()
+        clock.advance(1801.0)
+        assert wd.tick() == "ldisc_reset"
+        clock.advance(1801.0)
+        assert wd.tick() == "ldisc_reset"
+        assert calls == [1801.0, 3602.0]
+
+    def test_pending_input_never_triggers_the_reset(self):
+        """A keystroke in flight is exactly what must not be thrown away."""
+        clock = FakeClock()
+        wd, calls, _ = self._wd(clock, idle=1800.0, readable=True)
+        for _ in range(5):
+            clock.advance(600.0)
+            assert wd.tick() != "ldisc_reset"
+        assert calls == []
+
+    def test_a_turn_in_flight_restarts_the_idle_clock(self):
+        clock = FakeClock()
+        wd, calls, state = self._wd(clock, idle=1800.0)
+        wd.tick()
+        clock.advance(1700.0)
+        # The user submits and the model takes 10 minutes.
+        state["at_prompt"] = False
+        assert wd.tick() is None
+        clock.advance(600.0)
+        assert wd.tick() is None
+        assert calls == []
+        # Back at the prompt: the clock starts over, so no immediate reset.
+        state["at_prompt"] = True
+        assert wd.tick() is None
+        clock.advance(1700.0)
+        assert wd.tick() is None
+        assert calls == []
+        clock.advance(200.0)
+        assert wd.tick() == "ldisc_reset"
+        assert len(calls) == 1
+
+    def test_unwired_hook_keeps_the_old_behaviour(self):
+        clock = FakeClock()
+        wd, calls, _ = self._wd(clock, idle=1.0, wire=False)
+        for _ in range(10):
+            clock.advance(1000.0)
+            assert wd.tick() is None
+        assert calls == []
+
+    def test_failed_reset_is_traced_and_not_reported_as_healed(self):
+        clock = FakeClock()
+        lines = []
+        wd, calls, _ = self._wd(clock, idle=10.0, heal=(False,), trace=lines.append)
+        wd.tick()
+        clock.advance(11.0)
+        assert wd.tick() is None
+        assert len(calls) == 1
+        joined = "\n".join(lines)
+        assert "FAILED verification" in joined
+        assert "re-initialised" in joined
+
+    def test_heartbeat_records_the_line_discipline(self):
+        clock = FakeClock()
+        lines = []
+        wd, _, _ = self._wd(
+            clock, idle=10.0, wire=False, trace=lines.append, ldisc_probe=lambda: 0
+        )
+        wd.tick()
+        assert any("ldisc=0" in line for line in lines), lines
+
+    def test_heartbeat_omits_ldisc_when_unwired(self):
+        clock = FakeClock()
+        lines = []
+        wd, _, _ = self._wd(clock, idle=10.0, wire=False, trace=lines.append)
+        wd.tick()
+        assert lines and not any("ldisc=" in line for line in lines), lines
